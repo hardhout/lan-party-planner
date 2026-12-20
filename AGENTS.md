@@ -37,3 +37,4 @@ use the editor.
 - **All email goes through `sendMail`** (`src/lib/mail.server.ts`, SMTP via nodemailer) so it is recorded in the outbox; who gets a message and when is decided in `src/lib/notify.server.ts`.
 - **No remote assets.** Fonts, icons and images ship in the repo (`public/`); no CDNs or web-font links. Why: it must work on a LAN without internet.
 - **Nothing personal in the repo.** No seeded users, groups or addresses; a fresh install starts at the first-run setup.
+- **Internet lookups are optional extras.** Server-side calls to outside services (the Steam game lookup in `src/lib/steam.server.ts`) must need no account or key, time out quickly and fail soft, and nothing fetched remotely is shown as an image. Why: the app must stay fully usable on a LAN without internet.

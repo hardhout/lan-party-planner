@@ -1,15 +1,18 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { Empty, Field, numOrNull, str } from "@/components/app/bits";
+import { toast } from "sonner";
+import { Empty, Field } from "@/components/app/bits";
+import { SuggestInput } from "@/components/app/suggest-input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/use-action";
-import { deleteGame, saveGame, type Game } from "@/lib/games.functions";
+import { GENRES, MULTIPLAYER_TYPES, PLATFORMS } from "@/lib/game-lookup";
+import { deleteGame, getGameInfo, saveGame, searchGameInfo, type Game } from "@/lib/games.functions";
 import { pageHead } from "@/lib/head";
 import { gamesQuery, groupQuery } from "@/lib/queries";
 
@@ -90,11 +93,25 @@ function players(g: Game): string {
   return "";
 }
 
+type GameForm = {
+  name: string; genre: string; releaseYear: string; minPlayers: string; maxPlayers: string;
+  multiplayerType: string; platform: string; description: string; installNotes: string;
+};
+
+const numText = (n: number | null | undefined) => (n == null ? "" : String(n));
+const toNum = (v: string) => (v.trim() ? Number(v) : null);
+
+function initialForm(game?: Game): GameForm {
+  return {
+    name: game?.name ?? "", genre: game?.genre ?? "", releaseYear: numText(game?.release_year),
+    minPlayers: numText(game?.min_players), maxPlayers: numText(game?.max_players),
+    multiplayerType: game?.multiplayer_type ?? "", platform: game?.platform ?? "",
+    description: game?.description ?? "", installNotes: game?.install_notes ?? "",
+  };
+}
+
 function GameDialog({ groupId, game, trigger }: { groupId: string; game?: Game; trigger: React.ReactNode }) {
   const [open, setOpen] = useState(false);
-  const call = useServerFn(saveGame);
-  type Input = NonNullable<Parameters<typeof call>[0]>["data"];
-  const save = useAction((d: Input) => call({ data: d }), { success: game ? "Game updated." : "Game added.", onDone: () => setOpen(false) });
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
@@ -102,53 +119,151 @@ function GameDialog({ groupId, game, trigger }: { groupId: string; game?: Game; 
         <DialogHeader>
           <DialogTitle>{game ? "Edit game" : "Add a game"}</DialogTitle>
         </DialogHeader>
-        <form
-          className="grid gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            save.mutate({
-              groupId, ...(game ? { id: game.id } : {}), name: str(f.get("name")), description: str(f.get("description")),
-              genre: str(f.get("genre")), releaseYear: numOrNull(f.get("releaseYear")), minPlayers: numOrNull(f.get("minPlayers")),
-              maxPlayers: numOrNull(f.get("maxPlayers")), multiplayerType: str(f.get("multiplayerType")),
-              platform: str(f.get("platform")), installNotes: str(f.get("installNotes")),
-            });
-          }}
-        >
-          <Field label="Name">
-            <Input name="name" required maxLength={120} defaultValue={game?.name ?? ""} />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Genre">
-              <Input name="genre" maxLength={60} placeholder="FPS, RTS, Racing…" defaultValue={game?.genre ?? ""} />
-            </Field>
-            <Field label="Release year">
-              <Input name="releaseYear" type="number" min={1970} max={2100} defaultValue={game?.release_year ?? ""} />
-            </Field>
-            <Field label="Minimum players">
-              <Input name="minPlayers" type="number" min={1} max={999} defaultValue={game?.min_players ?? ""} />
-            </Field>
-            <Field label="Maximum players">
-              <Input name="maxPlayers" type="number" min={1} max={999} defaultValue={game?.max_players ?? ""} />
-            </Field>
-            <Field label="Multiplayer type">
-              <Input name="multiplayerType" maxLength={60} placeholder="LAN, Internet, Dedicated server" defaultValue={game?.multiplayer_type ?? ""} />
-            </Field>
-            <Field label="Platform">
-              <Input name="platform" maxLength={60} placeholder="Windows, Linux…" defaultValue={game?.platform ?? ""} />
-            </Field>
-          </div>
-          <Field label="Description">
-            <Textarea name="description" rows={3} maxLength={2000} defaultValue={game?.description ?? ""} />
-          </Field>
-          <Field label="How to install" hint="Steps, patches and server details people need before the party.">
-            <Textarea name="installNotes" rows={4} maxLength={4000} defaultValue={game?.install_notes ?? ""} />
-          </Field>
-          <Button type="submit" disabled={save.isPending}>
-            {save.isPending ? "Saving…" : game ? "Save changes" : "Add game"}
-          </Button>
-        </form>
+        {open ? <GameFormBody groupId={groupId} {...(game ? { game } : {})} onDone={() => setOpen(false)} /> : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function GameFormBody({ groupId, game, onDone }: { groupId: string; game?: Game; onDone: () => void }) {
+  const [form, setForm] = useState<GameForm>(() => initialForm(game));
+  const set = (patch: Partial<GameForm>) => setForm((f) => ({ ...f, ...patch }));
+
+  // Steam lookup: runs while the name is being typed, until a match is picked or "custom game" is chosen.
+  const [lookup, setLookup] = useState(false);
+  const [term, setTerm] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setTerm(form.name.trim()), 350);
+    return () => clearTimeout(t);
+  }, [form.name]);
+  const search = useServerFn(searchGameInfo);
+  const details = useServerFn(getGameInfo);
+  const searching = lookup && term.length >= 2;
+  const found = useQuery({
+    queryKey: ["game-lookup", groupId, term],
+    queryFn: () => search({ data: { groupId, term } }),
+    enabled: searching,
+    staleTime: 5 * 60_000,
+  });
+  const fill = useMutation({
+    mutationFn: (appId: number) => details({ data: { groupId, appId } }),
+    onSuccess: ({ info }) => {
+      if (!info) {
+        toast.error("Steam didn't return details for this game. Fill in the form by hand.");
+        return;
+      }
+      setLookup(false);
+      setForm((f) => ({
+        ...f,
+        name: info.name,
+        genre: info.genre || f.genre,
+        releaseYear: info.releaseYear ? String(info.releaseYear) : f.releaseYear,
+        multiplayerType: info.multiplayerType || f.multiplayerType,
+        platform: info.platform || f.platform,
+        description: info.description || f.description,
+      }));
+      toast.success("Filled in from Steam. Steam doesn't list player counts, so add those yourself.");
+    },
+    onError: () => toast.error("Steam can't be reached right now. Fill in the form by hand."),
+  });
+
+  const call = useServerFn(saveGame);
+  type Input = NonNullable<Parameters<typeof call>[0]>["data"];
+  const save = useAction((d: Input) => call({ data: d }), { success: game ? "Game updated." : "Game added.", onDone });
+
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate({
+          groupId, ...(game ? { id: game.id } : {}), name: form.name, description: form.description, genre: form.genre,
+          releaseYear: toNum(form.releaseYear), minPlayers: toNum(form.minPlayers), maxPlayers: toNum(form.maxPlayers),
+          multiplayerType: form.multiplayerType, platform: form.platform, installNotes: form.installNotes,
+        });
+      }}
+    >
+      <div className="grid gap-2">
+        <Field label="Name" hint="Type a name to look it up on Steam, or add it as a custom game.">
+          <Input
+            name="name"
+            required
+            maxLength={120}
+            autoComplete="off"
+            value={form.name}
+            onChange={(e) => {
+              set({ name: e.target.value });
+              setLookup(true);
+            }}
+          />
+        </Field>
+        {searching ? (
+          <div className="rounded-md border border-border bg-surface/60 p-2" aria-live="polite">
+            <p className="label-mono px-2 pb-1">
+              {found.isPending
+                ? "Searching Steam…"
+                : !found.data?.ok
+                  ? "Steam can't be reached right now"
+                  : found.data.matches.length === 0
+                    ? "Not found on Steam"
+                    : "Found on Steam — pick one to fill in the form"}
+            </p>
+            <ul>
+              {(found.data?.matches ?? []).map((m) => (
+                <li key={m.id}>
+                  <button
+                    type="button"
+                    disabled={fill.isPending}
+                    onClick={() => fill.mutate(m.id)}
+                    className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground disabled:opacity-60"
+                  >
+                    <span className="truncate">{m.name}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{m.platform}</span>
+                  </button>
+                </li>
+              ))}
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setLookup(false)}
+                  className="w-full rounded-sm px-2 py-1.5 text-left text-sm text-primary hover:bg-accent hover:text-accent-foreground"
+                >
+                  Not on Steam? Add “{term}” as a custom game
+                </button>
+              </li>
+            </ul>
+          </div>
+        ) : null}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Genre">
+          <SuggestInput name="genre" maxLength={60} placeholder="FPS, RTS, Racing…" options={GENRES} value={form.genre} onChange={(genre) => set({ genre })} />
+        </Field>
+        <Field label="Release year">
+          <Input name="releaseYear" type="number" min={1970} max={2100} value={form.releaseYear} onChange={(e) => set({ releaseYear: e.target.value })} />
+        </Field>
+        <Field label="Minimum players">
+          <Input name="minPlayers" type="number" min={1} max={999} value={form.minPlayers} onChange={(e) => set({ minPlayers: e.target.value })} />
+        </Field>
+        <Field label="Maximum players">
+          <Input name="maxPlayers" type="number" min={1} max={999} value={form.maxPlayers} onChange={(e) => set({ maxPlayers: e.target.value })} />
+        </Field>
+        <Field label="Multiplayer type">
+          <SuggestInput name="multiplayerType" maxLength={60} placeholder="LAN, Internet, Dedicated server" options={MULTIPLAYER_TYPES} value={form.multiplayerType} onChange={(multiplayerType) => set({ multiplayerType })} />
+        </Field>
+        <Field label="Platform">
+          <SuggestInput name="platform" maxLength={60} placeholder="Windows, Linux…" options={PLATFORMS} value={form.platform} onChange={(platform) => set({ platform })} />
+        </Field>
+      </div>
+      <Field label="Description">
+        <Textarea name="description" rows={3} maxLength={2000} value={form.description} onChange={(e) => set({ description: e.target.value })} />
+      </Field>
+      <Field label="How to install" hint="Steps, patches and server details people need before the party.">
+        <Textarea name="installNotes" rows={4} maxLength={4000} value={form.installNotes} onChange={(e) => set({ installNotes: e.target.value })} />
+      </Field>
+      <Button type="submit" disabled={save.isPending}>
+        {save.isPending ? "Saving…" : game ? "Save changes" : "Add game"}
+      </Button>
+    </form>
   );
 }

@@ -75,6 +75,12 @@ settings → Recent emails**.
 Put the app behind a reverse proxy with HTTPS if it is reachable from the
 internet.
 
+### Game lookup
+
+When an organizer types a game name, the server asks the public Steam store for matching
+titles to fill in the form. This needs no account or key. Without internet the lookup simply
+reports that Steam can't be reached and games are added by hand as custom games.
+
 ## Development
 
 Requires Node.js 22.5 or newer (the database uses Node's built-in SQLite) and

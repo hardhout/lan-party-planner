@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { all, now, run, uid } from "./db.server";
 import { requireMember, requireOrganizer } from "./auth.server";
+import { searchSteam, steamGame } from "./steam.server";
+import type { GameInfo, GameMatch } from "./game-lookup";
 
 const id = z.string().min(1).max(64);
 const text = (max: number) => z.string().trim().max(max);
@@ -59,4 +61,29 @@ export const deleteGame = createServerFn({ method: "POST" })
     requireOrganizer(data.groupId);
     run("DELETE FROM games WHERE id = ? AND group_id = ?", data.id, data.groupId);
     return { ok: true };
+  });
+
+/** Looks a game up on Steam. Returns ok: false when Steam can't be reached, so the form still works offline. */
+export const searchGameInfo = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ groupId: id, term: z.string().trim().min(2).max(80) }).parse(d))
+  .handler(async ({ data }): Promise<{ ok: boolean; matches: GameMatch[] }> => {
+    requireOrganizer(data.groupId);
+    try {
+      return { ok: true, matches: await searchSteam(data.term) };
+    } catch (e) {
+      console.warn("Steam search failed:", e instanceof Error ? e.message : e);
+      return { ok: false, matches: [] };
+    }
+  });
+
+export const getGameInfo = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ groupId: id, appId: z.number().int().min(1).max(99_999_999) }).parse(d))
+  .handler(async ({ data }): Promise<{ info: GameInfo | null }> => {
+    requireOrganizer(data.groupId);
+    try {
+      return { info: await steamGame(data.appId) };
+    } catch (e) {
+      console.warn("Steam details failed:", e instanceof Error ? e.message : e);
+      return { info: null };
+    }
   });
