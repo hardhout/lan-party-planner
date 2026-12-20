@@ -24,6 +24,8 @@ is provided without warranty. Third-party dependencies retain their own licenses
 - **Email**: invitations, vote requests and reminders with a personal link that signs the recipient in.
 - **Automatic reminders**: before an answer deadline, before a poll closes and before an event starts, each sent once.
 - **Sign-in**: email and password, or a one-time email link.
+- **Servers** — list your game servers with address, password and a status you set by hand, and describe the
+  LAN-over-internet network your group uses (NetBird, ZeroTier, Tailscale…) so members can ask for access.
 
 ## Install with Docker
 

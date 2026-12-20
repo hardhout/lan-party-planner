@@ -84,6 +84,24 @@ CREATE TABLE IF NOT EXISTS reminder_log (
   kind TEXT NOT NULL, ref_id TEXT NOT NULL, user_id TEXT NOT NULL, sent_at TEXT NOT NULL,
   PRIMARY KEY (kind, ref_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS servers (
+  id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  game_id TEXT REFERENCES games(id) ON DELETE SET NULL,
+  name TEXT NOT NULL, address TEXT NOT NULL, join_password TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'online', reach TEXT NOT NULL DEFAULT 'internet',
+  notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS networks (
+  group_id TEXT PRIMARY KEY REFERENCES groups(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, instructions TEXT NOT NULL DEFAULT '', download_url TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS network_requests (
+  id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', reply TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL, decided_at TEXT,
+  UNIQUE (group_id, user_id)
+);
 `;
 
 export function dataDir(): string {
@@ -108,6 +126,7 @@ export function getDb(): DatabaseSync {
       if (!eventColumns.has(column)) conn.exec(`ALTER TABLE events ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
     }
     if (!gameColumns.has("buy_download_url")) conn.exec("ALTER TABLE games ADD COLUMN buy_download_url TEXT NOT NULL DEFAULT ''");
+    if (!gameColumns.has("needs_network")) conn.exec("ALTER TABLE games ADD COLUMN needs_network INTEGER NOT NULL DEFAULT 0");
     conn.exec("COMMIT");
   } catch (error) {
     conn.exec("ROLLBACK");

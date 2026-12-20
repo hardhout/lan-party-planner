@@ -8,7 +8,7 @@ import { groupQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/_authenticated/g/$groupId")({
   loader: ({ context, params }) => context.queryClient.ensureQueryData(groupQuery(params.groupId)),
-  head: ({ loaderData }) => pageHead(loaderData?.group.name ?? "Group", "Events, games, polls and members of this group."),
+  head: ({ loaderData }) => pageHead(loaderData?.group.name ?? "Group", "Events, games, servers, polls and members of this group."),
   errorComponent: () => (
     <Empty title="You can't open this group">
       <p>It may not exist, or you are not a member.</p>
@@ -38,6 +38,7 @@ function GroupLayout() {
       <nav className="mt-6 flex gap-6 overflow-x-auto border-b border-border" aria-label="Group sections">
         <Link to="/g/$groupId" params={params} activeOptions={{ exact: true }} className={tab}>Events</Link>
         <Link to="/g/$groupId/games" params={params} className={tab}>Games</Link>
+        <Link to="/g/$groupId/servers" params={params} className={tab}>Servers</Link>
         <Link to="/g/$groupId/polls" params={params} className={tab}>Polls</Link>
         <Link to="/g/$groupId/members" params={params} className={tab}>Members</Link>
       </nav>

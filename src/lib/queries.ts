@@ -5,6 +5,7 @@ import { listGames } from "./games.functions";
 import { getEvent, listEvents } from "./events.functions";
 import { getPoll, listPolls } from "./polls.functions";
 import { getAdmin } from "./admin.functions";
+import { getServers } from "./servers.functions";
 
 export const meQuery = queryOptions({ queryKey: ["me"], queryFn: () => getMe(), staleTime: 10_000 });
 export const groupsQuery = queryOptions({ queryKey: ["groups"], queryFn: () => listGroups() });
@@ -23,3 +24,5 @@ export const pollsQuery = (groupId: string) =>
   queryOptions({ queryKey: ["polls", groupId], queryFn: () => listPolls({ data: { groupId } }) });
 export const pollQuery = (pollId: string) =>
   queryOptions({ queryKey: ["poll", pollId], queryFn: () => getPoll({ data: { pollId } }) });
+export const serversQuery = (groupId: string) =>
+  queryOptions({ queryKey: ["servers", groupId], queryFn: () => getServers({ data: { groupId } }) });

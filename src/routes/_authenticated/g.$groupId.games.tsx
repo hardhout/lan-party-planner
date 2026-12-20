@@ -6,7 +6,9 @@ import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, Field } from "@/components/app/bits";
 import { SuggestInput } from "@/components/app/suggest-input";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -71,6 +73,7 @@ function Games() {
                     </div>
                   ) : null}
                 </div>
+                {g.needs_network ? <Badge variant="outline" className="mt-3 self-start border-warn/60 text-warn">Needs LAN over internet</Badge> : null}
                 {g.description ? <p className="mt-3 text-sm text-muted-foreground">{g.description}</p> : null}
                 {g.buy_download_url ? (
                   <a href={g.buy_download_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 self-start text-sm text-primary underline-offset-4 hover:underline">
@@ -101,7 +104,7 @@ function players(g: Game): string {
 
 type GameForm = {
   name: string; genre: string; releaseYear: string; minPlayers: string; maxPlayers: string;
-  multiplayerType: string; platform: string; description: string; installNotes: string; buyDownloadUrl: string;
+  multiplayerType: string; platform: string; description: string; installNotes: string; buyDownloadUrl: string; needsNetwork: boolean;
 };
 
 const numText = (n: number | null | undefined) => (n == null ? "" : String(n));
@@ -113,7 +116,7 @@ function initialForm(game?: Game): GameForm {
     minPlayers: numText(game?.min_players), maxPlayers: numText(game?.max_players),
     multiplayerType: game?.multiplayer_type ?? "", platform: game?.platform ?? "",
     description: game?.description ?? "", installNotes: game?.install_notes ?? "",
-    buyDownloadUrl: game?.buy_download_url ?? "",
+    buyDownloadUrl: game?.buy_download_url ?? "", needsNetwork: game?.needs_network === 1,
   };
 }
 
@@ -193,7 +196,7 @@ function GameFormBody({ groupId, game, onDone }: { groupId: string; game?: Game;
         save.mutate({
           groupId, ...(game ? { id: game.id } : {}), name: form.name, description: form.description, genre: form.genre,
           releaseYear: toNum(form.releaseYear), minPlayers: toNum(form.minPlayers), maxPlayers: toNum(form.maxPlayers),
-          multiplayerType: form.multiplayerType, platform: form.platform, installNotes: form.installNotes, buyDownloadUrl: link.data,
+          multiplayerType: form.multiplayerType, platform: form.platform, installNotes: form.installNotes, buyDownloadUrl: link.data, needsNetwork: form.needsNetwork,
         });
       }}
     >
@@ -276,6 +279,13 @@ function GameFormBody({ groupId, game, onDone }: { groupId: string; game?: Game;
         <Input name="buyDownloadUrl" type="url" maxLength={2000} placeholder="https://store.steampowered.com/app/240/" value={form.buyDownloadUrl} aria-invalid={!!linkError} aria-describedby={linkError ? "game-link-error" : undefined} onChange={(e) => { set({ buyDownloadUrl: e.target.value }); setLinkError(""); }} />
       </Field>
       {linkError ? <p id="game-link-error" role="alert" className="text-sm text-destructive">{linkError}</p> : null}
+      <label className="flex items-start gap-3 rounded-md border border-border p-3 text-sm">
+        <Checkbox className="mt-0.5" checked={form.needsNetwork} onCheckedChange={(c) => set({ needsNetwork: c === true })} />
+        <span>
+          Needs LAN over internet
+          <span className="block text-xs text-muted-foreground">Tick this for games that can't be played online without the group's network, set up under Servers.</span>
+        </span>
+      </label>
       <Field label="How to install" hint="Steps, patches and server details people need before the party.">
         <Textarea name="installNotes" rows={4} maxLength={4000} value={form.installNotes} onChange={(e) => set({ installNotes: e.target.value })} />
       </Field>

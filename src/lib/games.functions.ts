@@ -13,7 +13,7 @@ const num = z.number().int().min(0).max(9999).nullable();
 export type Game = {
   id: string; name: string; description: string; genre: string; release_year: number | null;
   min_players: number | null; max_players: number | null; multiplayer_type: string; platform: string;
-  install_notes: string; buy_download_url: string;
+  install_notes: string; buy_download_url: string; needs_network: number;
 };
 
 export const listGames = createServerFn({ method: "GET" })
@@ -21,7 +21,7 @@ export const listGames = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     requireMember(data.groupId);
     return all<Game>(
-      `SELECT id, name, description, genre, release_year, min_players, max_players, multiplayer_type, platform, install_notes, buy_download_url
+      `SELECT id, name, description, genre, release_year, min_players, max_players, multiplayer_type, platform, install_notes, buy_download_url, needs_network
        FROM games WHERE group_id = ? ORDER BY name COLLATE NOCASE`,
       data.groupId,
     );
@@ -33,16 +33,17 @@ export const saveGame = createServerFn({ method: "POST" })
       groupId: id, id: id.optional(), name: z.string().trim().min(1).max(120), description: text(2000),
       genre: text(60), releaseYear: num, minPlayers: num, maxPlayers: num, multiplayerType: text(60),
       platform: text(60), installNotes: text(4000), buyDownloadUrl: buyDownloadLink.default(""),
+      needsNetwork: z.boolean().default(false),
     }).parse(d),
   )
   .handler(async ({ data }) => {
     requireOrganizer(data.groupId);
     const v = [data.name, data.description, data.genre, data.releaseYear, data.minPlayers, data.maxPlayers,
-      data.multiplayerType, data.platform, data.installNotes, data.buyDownloadUrl] as const;
+      data.multiplayerType, data.platform, data.installNotes, data.buyDownloadUrl, data.needsNetwork ? 1 : 0] as const;
     if (data.id) {
       run(
         `UPDATE games SET name = ?, description = ?, genre = ?, release_year = ?, min_players = ?, max_players = ?,
-         multiplayer_type = ?, platform = ?, install_notes = ?, buy_download_url = ? WHERE id = ? AND group_id = ?`,
+         multiplayer_type = ?, platform = ?, install_notes = ?, buy_download_url = ?, needs_network = ? WHERE id = ? AND group_id = ?`,
         ...v, data.id, data.groupId,
       );
       return { id: data.id };
@@ -50,7 +51,7 @@ export const saveGame = createServerFn({ method: "POST" })
     const gid = uid();
     run(
       `INSERT INTO games (name, description, genre, release_year, min_players, max_players, multiplayer_type,
-       platform, install_notes, buy_download_url, id, group_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       platform, install_notes, buy_download_url, needs_network, id, group_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ...v, gid, data.groupId, now(),
     );
     return { id: gid };

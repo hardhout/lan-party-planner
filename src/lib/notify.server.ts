@@ -79,6 +79,33 @@ export async function announcePoll(pollId: string, onlyNonVoters: boolean) {
   }));
 }
 
+const serversPath = (groupId: string) => `/g/${groupId}/servers`;
+const groupName = (groupId: string) => one<{ name: string }>("SELECT name FROM groups WHERE id = ?", groupId)?.name ?? "Your group";
+
+/** Tells the group's organizers that a member asked for access to the LAN-over-internet network. */
+export async function notifyAccessRequested(groupId: string, requester: { id: string; name: string }, note: string) {
+  const organizers = all<Person>(
+    "SELECT u.id, u.email, u.name FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.role = 'organizer' AND u.id <> ?",
+    groupId, requester.id,
+  );
+  const group = groupName(groupId);
+  return sendAll(organizers, (p) => ({
+    subject: `${group}: ${requester.name} asks for network access`,
+    text: `Hi ${p.name},\n\n${requester.name} asked for access to the group's network.${note ? `\n\nTheir note: ${note}` : ""}\n\nApprove or decline the request:\n${personalLink(p.id, serversPath(groupId))}`,
+  }));
+}
+
+/** Tells a member the outcome. The organizer's message stays in the app, since it can hold a setup key. */
+export async function notifyAccessDecided(groupId: string, userId: string, approved: boolean) {
+  const person = one<Person>("SELECT id, email, name FROM users WHERE id = ?", userId);
+  if (!person) return { recipients: 0, sent: 0 };
+  const group = groupName(groupId);
+  return sendAll([person], (p) => ({
+    subject: `${group}: network access ${approved ? "approved" : "declined"}`,
+    text: `Hi ${p.name},\n\nYour request for access to the group's network was ${approved ? "approved" : "declined"}.\n\n${approved ? "See how to connect" : "See the details"}:\n${personalLink(p.id, serversPath(groupId))}`,
+  }));
+}
+
 function unsent(kind: string, refId: string, people: Person[]): Person[] {
   return people.filter((p) => {
     const done = one("SELECT 1 FROM reminder_log WHERE kind = ? AND ref_id = ? AND user_id = ?", kind, refId, p.id);

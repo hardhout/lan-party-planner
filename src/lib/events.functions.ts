@@ -72,10 +72,17 @@ export const getEvent = createServerFn({ method: "GET" })
       "SELECT r.user_id, u.name, r.status FROM rsvps r JOIN users u ON u.id = r.user_id WHERE r.event_id = ? ORDER BY u.name",
       event.id,
     );
-    const games = all<{ id: string; name: string; genre: string; install_notes: string }>(
-      "SELECT g.id, g.name, g.genre, g.install_notes FROM event_games eg JOIN games g ON g.id = eg.game_id WHERE eg.event_id = ? ORDER BY g.name COLLATE NOCASE",
+    const games = all<{ id: string; name: string; genre: string; install_notes: string; needs_network: number }>(
+      "SELECT g.id, g.name, g.genre, g.install_notes, g.needs_network FROM event_games eg JOIN games g ON g.id = eg.game_id WHERE eg.event_id = ? ORDER BY g.name COLLATE NOCASE",
       event.id,
     );
+    const servers = all<{ id: string; name: string; address: string; status: string; reach: string; game_name: string }>(
+      `SELECT s.id, s.name, s.address, s.status, s.reach, g.name AS game_name
+       FROM event_games eg JOIN servers s ON s.game_id = eg.game_id JOIN games g ON g.id = s.game_id
+       WHERE eg.event_id = ? AND s.group_id = ? ORDER BY g.name COLLATE NOCASE, s.name COLLATE NOCASE`,
+      event.id, event.group_id,
+    );
+    const networkName = one<{ name: string }>("SELECT name FROM networks WHERE group_id = ?", event.group_id)?.name ?? "";
     const polls = all<{ id: string; question: string; closes_at: string | null; voted: number }>(
       `SELECT p.id, p.question, p.closes_at,
         EXISTS(SELECT 1 FROM poll_votes v WHERE v.poll_id = p.id AND v.user_id = ?) AS voted
@@ -83,7 +90,7 @@ export const getEvent = createServerFn({ method: "GET" })
       user.id, event.id,
     );
     return {
-      event: { ...event, invitation_image: image }, role, rsvps, games, polls,
+      event: { ...event, invitation_image: image }, role, rsvps, games, polls, servers, networkName,
       myStatus: rsvps.find((r) => r.user_id === user.id)?.status ?? null,
       waitingFor: eventNonResponders(event.id, event.group_id).map((p) => p.name),
     };

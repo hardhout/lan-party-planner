@@ -22,6 +22,7 @@ import { Route as AuthenticatedGGroupIdRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedGGroupIdIndexRouteImport } from './routes/_authenticated/g.$groupId.index'
 import { Route as AuthenticatedGGroupIdGamesRouteImport } from './routes/_authenticated/g.$groupId.games'
 import { Route as AuthenticatedGGroupIdMembersRouteImport } from './routes/_authenticated/g.$groupId.members'
+import { Route as AuthenticatedGGroupIdServersRouteImport } from './routes/_authenticated/g.$groupId.servers'
 import { Route as AuthenticatedGGroupIdEventsEventIdRouteImport } from './routes/_authenticated/g.$groupId.events.$eventId'
 import { Route as AuthenticatedGGroupIdPollsIndexRouteImport } from './routes/_authenticated/g.$groupId.polls.index'
 import { Route as AuthenticatedGGroupIdPollsPollIdRouteImport } from './routes/_authenticated/g.$groupId.polls.$pollId'
@@ -93,6 +94,12 @@ const AuthenticatedGGroupIdMembersRoute =
     path: '/members',
     getParentRoute: () => AuthenticatedGGroupIdRoute,
   } as any)
+const AuthenticatedGGroupIdServersRoute =
+  AuthenticatedGGroupIdServersRouteImport.update({
+    id: '/servers',
+    path: '/servers',
+    getParentRoute: () => AuthenticatedGGroupIdRoute,
+  } as any)
 const AuthenticatedGGroupIdEventsEventIdRoute =
   AuthenticatedGGroupIdEventsEventIdRouteImport.update({
     id: '/events/$eventId',
@@ -124,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/g/$groupId': typeof AuthenticatedGGroupIdRouteWithChildren
   '/g/$groupId/games': typeof AuthenticatedGGroupIdGamesRoute
   '/g/$groupId/members': typeof AuthenticatedGGroupIdMembersRoute
+  '/g/$groupId/servers': typeof AuthenticatedGGroupIdServersRoute
   '/g/$groupId/': typeof AuthenticatedGGroupIdIndexRoute
   '/g/$groupId/events/$eventId': typeof AuthenticatedGGroupIdEventsEventIdRoute
   '/g/$groupId/polls/$pollId': typeof AuthenticatedGGroupIdPollsPollIdRoute
@@ -140,6 +148,7 @@ export interface FileRoutesByTo {
   '/invite/$token': typeof InviteTokenRoute
   '/g/$groupId/games': typeof AuthenticatedGGroupIdGamesRoute
   '/g/$groupId/members': typeof AuthenticatedGGroupIdMembersRoute
+  '/g/$groupId/servers': typeof AuthenticatedGGroupIdServersRoute
   '/g/$groupId': typeof AuthenticatedGGroupIdIndexRoute
   '/g/$groupId/events/$eventId': typeof AuthenticatedGGroupIdEventsEventIdRoute
   '/g/$groupId/polls/$pollId': typeof AuthenticatedGGroupIdPollsPollIdRoute
@@ -159,6 +168,7 @@ export interface FileRoutesById {
   '/_authenticated/g/$groupId': typeof AuthenticatedGGroupIdRouteWithChildren
   '/_authenticated/g/$groupId/games': typeof AuthenticatedGGroupIdGamesRoute
   '/_authenticated/g/$groupId/members': typeof AuthenticatedGGroupIdMembersRoute
+  '/_authenticated/g/$groupId/servers': typeof AuthenticatedGGroupIdServersRoute
   '/_authenticated/g/$groupId/': typeof AuthenticatedGGroupIdIndexRoute
   '/_authenticated/g/$groupId/events/$eventId': typeof AuthenticatedGGroupIdEventsEventIdRoute
   '/_authenticated/g/$groupId/polls/$pollId': typeof AuthenticatedGGroupIdPollsPollIdRoute
@@ -178,6 +188,7 @@ export interface FileRouteTypes {
     | '/g/$groupId'
     | '/g/$groupId/games'
     | '/g/$groupId/members'
+    | '/g/$groupId/servers'
     | '/g/$groupId/'
     | '/g/$groupId/events/$eventId'
     | '/g/$groupId/polls/$pollId'
@@ -194,6 +205,7 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/g/$groupId/games'
     | '/g/$groupId/members'
+    | '/g/$groupId/servers'
     | '/g/$groupId'
     | '/g/$groupId/events/$eventId'
     | '/g/$groupId/polls/$pollId'
@@ -212,6 +224,7 @@ export interface FileRouteTypes {
     | '/_authenticated/g/$groupId'
     | '/_authenticated/g/$groupId/games'
     | '/_authenticated/g/$groupId/members'
+    | '/_authenticated/g/$groupId/servers'
     | '/_authenticated/g/$groupId/'
     | '/_authenticated/g/$groupId/events/$eventId'
     | '/_authenticated/g/$groupId/polls/$pollId'
@@ -320,6 +333,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGGroupIdMembersRouteImport
       parentRoute: typeof AuthenticatedGGroupIdRoute
     }
+    '/_authenticated/g/$groupId/servers': {
+      id: '/_authenticated/g/$groupId/servers'
+      path: '/servers'
+      fullPath: '/g/$groupId/servers'
+      preLoaderRoute: typeof AuthenticatedGGroupIdServersRouteImport
+      parentRoute: typeof AuthenticatedGGroupIdRoute
+    }
     '/_authenticated/g/$groupId/events/$eventId': {
       id: '/_authenticated/g/$groupId/events/$eventId'
       path: '/events/$eventId'
@@ -347,6 +367,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedGGroupIdRouteChildren {
   AuthenticatedGGroupIdGamesRoute: typeof AuthenticatedGGroupIdGamesRoute
   AuthenticatedGGroupIdMembersRoute: typeof AuthenticatedGGroupIdMembersRoute
+  AuthenticatedGGroupIdServersRoute: typeof AuthenticatedGGroupIdServersRoute
   AuthenticatedGGroupIdIndexRoute: typeof AuthenticatedGGroupIdIndexRoute
   AuthenticatedGGroupIdEventsEventIdRoute: typeof AuthenticatedGGroupIdEventsEventIdRoute
   AuthenticatedGGroupIdPollsPollIdRoute: typeof AuthenticatedGGroupIdPollsPollIdRoute
@@ -356,6 +377,7 @@ interface AuthenticatedGGroupIdRouteChildren {
 const AuthenticatedGGroupIdRouteChildren: AuthenticatedGGroupIdRouteChildren = {
   AuthenticatedGGroupIdGamesRoute: AuthenticatedGGroupIdGamesRoute,
   AuthenticatedGGroupIdMembersRoute: AuthenticatedGGroupIdMembersRoute,
+  AuthenticatedGGroupIdServersRoute: AuthenticatedGGroupIdServersRoute,
   AuthenticatedGGroupIdIndexRoute: AuthenticatedGGroupIdIndexRoute,
   AuthenticatedGGroupIdEventsEventIdRoute:
     AuthenticatedGGroupIdEventsEventIdRoute,

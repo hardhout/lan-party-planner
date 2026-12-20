@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronLeft, HelpCircle, Mail, MapPin, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, HelpCircle, Mail, MapPin, Network, Pencil, Plus, Trash2, X } from "lucide-react";
 import { EventActions } from "@/components/app/event-actions";
 import { Empty, When } from "@/components/app/bits";
 import { EventDialog } from "@/components/app/event-form";
@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { useAction } from "@/hooks/use-action";
 import { deleteEvent, emailEvent, setEventGames, setRsvp } from "@/lib/events.functions";
 import { pageHead } from "@/lib/head";
+import { needsNetwork, statusLabel, type ServerStatus } from "@/lib/server-fields";
 import { eventQuery, gamesQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/_authenticated/g/$groupId/events/$eventId")({
@@ -54,6 +55,7 @@ function EventPage() {
     onDone: () => void navigate({ to: "/g/$groupId", params: { groupId } }),
   });
   const by = (s: Status) => data.rsvps.filter((r) => r.status === s);
+  const networkName = data.networkName || "LAN over internet";
 
   return (
     <article>
@@ -147,11 +149,39 @@ function EventPage() {
               <li key={g.id} className="rounded-lg border border-border bg-card p-4">
                 <Link to="/g/$groupId/games" params={{ groupId }} hash={`game-${g.id}`} className="font-medium text-primary underline-offset-4 hover:underline">{g.name}</Link>
                 {g.genre ? <p className="text-sm text-muted-foreground">{g.genre}</p> : null}
+                {g.needs_network ? <Badge variant="outline" className="mt-2 border-warn/60 text-warn">Needs {networkName}</Badge> : null}
                 {g.install_notes ? <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{g.install_notes}</p> : null}
               </li>
             ))}
           </ul>
         )}
+        {needsNetwork(data.games, data.servers) ? (
+          <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-lg border border-warn/50 bg-card p-4 text-sm" role="note">
+            <Network className="mt-0.5 h-4 w-4 text-warn" aria-hidden />
+            <p>
+              Playing from home? This event includes games that only work over {networkName}.{" "}
+              <Link to="/g/$groupId/servers" params={{ groupId }} hash="network" className="text-primary underline-offset-4 hover:underline">
+                Get connected before the party
+              </Link>.
+            </p>
+          </div>
+        ) : null}
+        {data.servers.length > 0 ? (
+          <div className="mt-6">
+            <h4 className="label-mono">Servers for these games</h4>
+            <ul className="mt-2 divide-y divide-border rounded-lg border border-border bg-card">
+              {data.servers.map((s) => (
+                <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
+                  <div className="min-w-0">
+                    <Link to="/g/$groupId/servers" params={{ groupId }} hash={`server-${s.id}`} className="font-medium text-primary underline-offset-4 hover:underline">{s.name}</Link>
+                    <p className="truncate text-sm text-muted-foreground">{s.game_name} · <span className="font-mono">{s.address}</span></p>
+                  </div>
+                  <Badge variant={s.status === "online" ? "default" : "secondary"}>{statusLabel[s.status as ServerStatus] ?? s.status}</Badge>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </section>
 
       <section className="mt-10">
