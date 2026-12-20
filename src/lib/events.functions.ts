@@ -4,6 +4,7 @@ import { all, now, one, run, uid } from "./db.server";
 import { requireMember, requireOrganizer } from "./auth.server";
 import { eventNonResponders, inviteToEvent, remindRsvp } from "./notify.server";
 import { eventLink, invitationImage } from "./event-fields";
+import { refreshStale } from "./panels/sync.server";
 
 const id = z.string().min(1).max(64);
 const iso = z.string().datetime();
@@ -76,10 +77,11 @@ export const getEvent = createServerFn({ method: "GET" })
       "SELECT g.id, g.name, g.genre, g.install_notes, g.needs_network FROM event_games eg JOIN games g ON g.id = eg.game_id WHERE eg.event_id = ? ORDER BY g.name COLLATE NOCASE",
       event.id,
     );
+    refreshStale(event.group_id);
     const servers = all<{ id: string; name: string; address: string; status: string; reach: string; game_name: string }>(
       `SELECT s.id, s.name, s.address, s.status, s.reach, g.name AS game_name
        FROM event_games eg JOIN servers s ON s.game_id = eg.game_id JOIN games g ON g.id = s.game_id
-       WHERE eg.event_id = ? AND s.group_id = ? ORDER BY g.name COLLATE NOCASE, s.name COLLATE NOCASE`,
+       WHERE eg.event_id = ? AND s.group_id = ? AND s.hidden = 0 ORDER BY g.name COLLATE NOCASE, s.name COLLATE NOCASE`,
       event.id, event.group_id,
     );
     const networkName = one<{ name: string }>("SELECT name FROM networks WHERE group_id = ?", event.group_id)?.name ?? "";

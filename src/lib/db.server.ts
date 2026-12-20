@@ -91,6 +91,13 @@ CREATE TABLE IF NOT EXISTS servers (
   status TEXT NOT NULL DEFAULT 'online', reach TEXT NOT NULL DEFAULT 'internet',
   notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS server_hosts (
+  id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, address TEXT NOT NULL, panel TEXT NOT NULL, panel_url TEXT NOT NULL,
+  panel_user TEXT NOT NULL DEFAULT '', panel_secret TEXT NOT NULL DEFAULT '',
+  reach TEXT NOT NULL DEFAULT 'internet', last_sync_at TEXT, last_error TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS networks (
   group_id TEXT PRIMARY KEY REFERENCES groups(id) ON DELETE CASCADE,
   name TEXT NOT NULL, instructions TEXT NOT NULL DEFAULT '', download_url TEXT NOT NULL DEFAULT ''
@@ -120,6 +127,7 @@ export function getDb(): DatabaseSync {
   // Additive upgrades keep existing installations and events intact.
   const eventColumns = new Set((conn.prepare("PRAGMA table_info(events)").all() as { name: string }[]).map((c) => c.name));
   const gameColumns = new Set((conn.prepare("PRAGMA table_info(games)").all() as { name: string }[]).map((c) => c.name));
+  const serverColumns = new Set((conn.prepare("PRAGMA table_info(servers)").all() as { name: string }[]).map((c) => c.name));
   conn.exec("BEGIN");
   try {
     for (const column of ["invitation_image", "voice_url", "messenger_url"]) {
@@ -127,6 +135,12 @@ export function getDb(): DatabaseSync {
     }
     if (!gameColumns.has("buy_download_url")) conn.exec("ALTER TABLE games ADD COLUMN buy_download_url TEXT NOT NULL DEFAULT ''");
     if (!gameColumns.has("needs_network")) conn.exec("ALTER TABLE games ADD COLUMN needs_network INTEGER NOT NULL DEFAULT 0");
+    // Servers read from a control panel point at their connection; servers added by hand have none.
+    if (!serverColumns.has("host_id")) conn.exec("ALTER TABLE servers ADD COLUMN host_id TEXT REFERENCES server_hosts(id) ON DELETE CASCADE");
+    if (!serverColumns.has("external_id")) conn.exec("ALTER TABLE servers ADD COLUMN external_id TEXT NOT NULL DEFAULT ''");
+    if (!serverColumns.has("players")) conn.exec("ALTER TABLE servers ADD COLUMN players TEXT NOT NULL DEFAULT ''");
+    if (!serverColumns.has("hidden")) conn.exec("ALTER TABLE servers ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0");
+    conn.exec("CREATE UNIQUE INDEX IF NOT EXISTS servers_host_external ON servers (host_id, external_id) WHERE host_id IS NOT NULL");
     conn.exec("COMMIT");
   } catch (error) {
     conn.exec("ROLLBACK");

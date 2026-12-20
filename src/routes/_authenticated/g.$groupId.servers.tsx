@@ -2,11 +2,13 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, ExternalLink, Network as NetworkIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, ExternalLink, Network as NetworkIcon, Pencil, Plug, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, Field, When } from "@/components/app/bits";
+import { HostDialog, HostHeader } from "@/components/app/server-hosts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -46,71 +48,58 @@ const accessLabel = { pending: "Waiting", approved: "Approved", declined: "Decli
 
 function Servers() {
   const { groupId } = Route.useParams();
-  const { data } = useSuspenseQuery(serversQuery(groupId));
+  // While a panel is connected the page keeps itself up to date.
+  const { data } = useSuspenseQuery({
+    ...serversQuery(groupId),
+    refetchInterval: (query) => (query.state.data?.hosts.length ? 30_000 : false),
+  });
   const organizer = data.role === "organizer";
   const networkName = data.network?.name ?? "LAN over internet";
   const connected = data.myRequest?.status === "approved";
-  const callDelete = useServerFn(deleteServer);
-  const remove = useAction((id: string) => callDelete({ data: { groupId, id } }), { success: "Server removed." });
+  const manual = data.servers.filter((s) => !s.host_id);
+  const card = (s: Server) => (
+    <ServerCard key={s.id} groupId={groupId} server={s} organizer={organizer} networkName={networkName} connected={connected} />
+  );
 
   return (
     <div className="grid gap-12">
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold">Game servers</h2>
-          {organizer ? <ServerDialog groupId={groupId} trigger={<Button><Plus className="h-4 w-4" aria-hidden /> Add server</Button>} /> : null}
+          {organizer ? (
+            <div className="flex flex-wrap gap-2">
+              <HostDialog groupId={groupId} trigger={<Button variant="outline"><Plug className="h-4 w-4" aria-hidden /> Connect a panel</Button>} />
+              <ServerDialog groupId={groupId} trigger={<Button><Plus className="h-4 w-4" aria-hidden /> Add server</Button>} />
+            </div>
+          ) : null}
         </div>
-        <div className="mt-4">
-          {data.servers.length === 0 ? (
+        <div className="mt-4 grid gap-8">
+          {data.servers.length === 0 && data.hosts.length === 0 ? (
             <Empty title="No servers yet">
-              {organizer ? "Add the game servers your group plays on, with the address people need to join." : "Your organizer hasn't added any servers yet."}
+              {organizer
+                ? "Connect your server panel to list everything running on it with live status, or add a single server by hand."
+                : "Your organizer hasn't added any servers yet."}
             </Empty>
-          ) : (
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {data.servers.map((s) => (
-                <li key={s.id} id={`server-${s.id}`} className="flex scroll-mt-6 flex-col rounded-lg border border-border bg-card p-4 target:border-primary">
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-                    <div className="min-w-0">
-                      <h3 className="truncate text-lg font-semibold">{s.name}</h3>
-                      {s.game_id && s.game_name ? (
-                        <Link to="/g/$groupId/games" params={{ groupId }} hash={`game-${s.game_id}`} className="text-sm text-primary underline-offset-4 hover:underline">
-                          {s.game_name}
-                        </Link>
-                      ) : null}
-                    </div>
-                    {organizer ? (
-                      <div className="flex shrink-0 gap-1">
-                        <ServerDialog groupId={groupId} server={s} trigger={<Button variant="ghost" size="icon" aria-label={`Edit ${s.name}`}><Pencil className="h-4 w-4" /></Button>} />
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Remove ${s.name}`}
-                          onClick={() => {
-                            if (window.confirm(`Remove ${s.name}?`)) remove.mutate(s.id);
-                          }}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    ) : null}
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Badge variant="outline" className={statusTone[s.status]}>{statusLabel[s.status]}</Badge>
-                    <Badge variant="secondary">{s.reach === "network" ? `Needs ${networkName}` : "Open on the internet"}</Badge>
-                  </div>
-                  <CopyRow label="Address" value={s.address} />
-                  {s.join_password ? <CopyRow label="Password" value={s.join_password} /> : null}
-                  {s.notes ? <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{s.notes}</p> : null}
-                  {s.reach === "network" && !connected ? (
-                    <p className="mt-3 text-sm text-warn">
-                      You can only reach this server through {networkName}.{" "}
-                      <a href="#network" className="text-primary underline-offset-4 hover:underline">Get access</a>
-                    </p>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
+          ) : null}
+          {data.hosts.map((h) => {
+            const servers = data.servers.filter((s) => s.host_id === h.id);
+            return (
+              <div key={h.id} role="group" aria-label={h.name}>
+                <HostHeader groupId={groupId} host={h} organizer={organizer} count={servers.length} />
+                {servers.length === 0 ? (
+                  <p className="mt-3 text-sm text-muted-foreground">No game servers were found on this panel.</p>
+                ) : (
+                  <ul className="mt-3 grid gap-3 sm:grid-cols-2">{servers.map(card)}</ul>
+                )}
+              </div>
+            );
+          })}
+          {manual.length > 0 ? (
+            <div role="group" aria-label="Other servers">
+              {data.hosts.length > 0 ? <h3 className="mb-3 text-lg font-semibold">Other servers</h3> : null}
+              <ul className="grid gap-3 sm:grid-cols-2">{manual.map(card)}</ul>
+            </div>
+          ) : null}
         </div>
       </section>
 
@@ -167,6 +156,59 @@ function Servers() {
         ) : null}
       </section>
     </div>
+  );
+}
+
+function ServerCard({ groupId, server: s, organizer, networkName, connected }: {
+  groupId: string; server: Server; organizer: boolean; networkName: string; connected: boolean;
+}) {
+  const callDelete = useServerFn(deleteServer);
+  const remove = useAction(() => callDelete({ data: { groupId, id: s.id } }), { success: "Server removed." });
+  return (
+    <li id={`server-${s.id}`} className={`flex scroll-mt-6 flex-col rounded-lg border border-border bg-card p-4 target:border-primary ${s.hidden ? "opacity-70" : ""}`}>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+        <div className="min-w-0">
+          <h3 className="truncate text-lg font-semibold">{s.name}</h3>
+          {s.game_id && s.game_name ? (
+            <Link to="/g/$groupId/games" params={{ groupId }} hash={`game-${s.game_id}`} className="text-sm text-primary underline-offset-4 hover:underline">
+              {s.game_name}
+            </Link>
+          ) : null}
+        </div>
+        {organizer ? (
+          <div className="flex shrink-0 gap-1">
+            <ServerDialog groupId={groupId} server={s} trigger={<Button variant="ghost" size="icon" aria-label={`Edit ${s.name}`}><Pencil className="h-4 w-4" /></Button>} />
+            {s.host_id ? null : (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Remove ${s.name}`}
+                onClick={() => {
+                  if (window.confirm(`Remove ${s.name}?`)) remove.mutate(undefined);
+                }}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+        ) : null}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Badge variant="outline" className={statusTone[s.status]}>{statusLabel[s.status]}</Badge>
+        {s.players ? <Badge variant="outline">{s.players} players</Badge> : null}
+        <Badge variant="secondary">{s.reach === "network" ? `Needs ${networkName}` : "Open on the internet"}</Badge>
+        {s.hidden ? <Badge variant="outline" className="border-warn/60 text-warn">Hidden from members</Badge> : null}
+      </div>
+      <CopyRow label="Address" value={s.address} />
+      {s.join_password ? <CopyRow label="Password" value={s.join_password} /> : null}
+      {s.notes ? <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{s.notes}</p> : null}
+      {s.reach === "network" && !connected ? (
+        <p className="mt-3 text-sm text-warn">
+          You can only reach this server through {networkName}.{" "}
+          <a href="#network" className="text-primary underline-offset-4 hover:underline">Get access</a>
+        </p>
+      ) : null}
+    </li>
   );
 }
 
@@ -284,7 +326,11 @@ function ServerDialog({ groupId, server, trigger }: { groupId: string; server?: 
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{server ? "Edit server" : "Add a server"}</DialogTitle>
-          <DialogDescription>Everyone in the group can see the address and password.</DialogDescription>
+          <DialogDescription>
+            {server?.host_id
+              ? "The name, address and status come from your panel. Add what the panel doesn't know."
+              : "Everyone in the group can see the address and password."}
+          </DialogDescription>
         </DialogHeader>
         {open ? <ServerForm groupId={groupId} {...(server ? { server } : {})} onDone={() => setOpen(false)} /> : null}
       </DialogContent>
@@ -297,8 +343,9 @@ function ServerForm({ groupId, server, onDone }: { groupId: string; server?: Ser
   const [form, setForm] = useState({
     name: server?.name ?? "", gameId: server?.game_id ?? NO_GAME, address: server?.address ?? "",
     joinPassword: server?.join_password ?? "", status: server?.status ?? ("online" as ServerStatus),
-    reach: server?.reach ?? ("internet" as ServerReach), notes: server?.notes ?? "",
+    reach: server?.reach ?? ("internet" as ServerReach), notes: server?.notes ?? "", hidden: !!server?.hidden,
   });
+  const synced = !!server?.host_id;
   const [addressError, setAddressError] = useState("");
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const call = useServerFn(saveServer);
@@ -318,20 +365,22 @@ function ServerForm({ groupId, server, onDone }: { groupId: string; server?: Ser
         save.mutate({
           groupId, ...(server ? { id: server.id } : {}), name: form.name,
           gameId: form.gameId === NO_GAME ? null : form.gameId, address: address.data,
-          joinPassword: form.joinPassword, status: form.status, reach: form.reach, notes: form.notes,
+          joinPassword: form.joinPassword, status: form.status, reach: form.reach, notes: form.notes, hidden: form.hidden,
         });
       }}
     >
+      {synced ? null : (
       <Field label="Name">
         <Input name="name" required maxLength={120} placeholder="Friday night server" value={form.name} onChange={(e) => set({ name: e.target.value })} />
       </Field>
+      )}
       <Field label="Game">
         <Select
           value={form.gameId}
           onValueChange={(gameId) => {
             // A game marked as needing the network suggests the same for its server.
             const game = games.data?.find((g) => g.id === gameId);
-            set({ gameId, ...(game?.needs_network ? { reach: "network" as ServerReach } : {}) });
+            set({ gameId, ...(game?.needs_network && !synced ? { reach: "network" as ServerReach } : {}) });
           }}
         >
           <SelectTrigger className="w-full" aria-label="Game"><SelectValue /></SelectTrigger>
@@ -341,6 +390,11 @@ function ServerForm({ groupId, server, onDone }: { groupId: string; server?: Ser
           </SelectContent>
         </Select>
       </Field>
+      {synced ? (
+        <Field label="Password (optional)">
+          <Input name="joinPassword" maxLength={200} autoComplete="off" value={form.joinPassword} onChange={(e) => set({ joinPassword: e.target.value })} />
+        </Field>
+      ) : (
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Address" hint="Host name or IP address, with the port if needed.">
           <Input
@@ -353,7 +407,9 @@ function ServerForm({ groupId, server, onDone }: { groupId: string; server?: Ser
           <Input name="joinPassword" maxLength={200} autoComplete="off" value={form.joinPassword} onChange={(e) => set({ joinPassword: e.target.value })} />
         </Field>
       </div>
+      )}
       {addressError ? <p id="server-address-error" role="alert" className="text-sm text-destructive">{addressError}</p> : null}
+      {synced ? null : (
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Status" hint="You set this by hand.">
           <Select value={form.status} onValueChange={(v) => set({ status: v as ServerStatus })}>
@@ -373,9 +429,19 @@ function ServerForm({ groupId, server, onDone }: { groupId: string; server?: Ser
           </Select>
         </Field>
       </div>
+      )}
       <Field label="Notes (optional)" hint="Mods, map rotation or anything else people should know.">
         <Textarea name="notes" rows={3} maxLength={2000} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
       </Field>
+      {synced ? (
+        <label className="flex items-start gap-2.5 text-sm">
+          <Checkbox className="mt-0.5" checked={form.hidden} onCheckedChange={(c) => set({ hidden: c === true })} />
+          <span>
+            Hide from members
+            <span className="block text-xs text-muted-foreground">For servers on your panel that aren't meant for this group.</span>
+          </span>
+        </label>
+      ) : null}
       <Button type="submit" disabled={save.isPending}>
         {save.isPending ? "Saving…" : server ? "Save changes" : "Add server"}
       </Button>

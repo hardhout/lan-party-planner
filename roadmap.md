@@ -7,5 +7,8 @@ invitations and reminders, Docker / TrueNAS packaging.
 Servers section (done): game servers with hand-set status, LAN-over-internet network with
 access requests, "needs the network" on games and servers, event page notice and server list.
 
-Later (not started): file library, live server status from AMP, automatic NetBird enrolment, event feedback and history,
+Server panels (done): connect CubeCoders AMP or Pterodactyl per group; its servers are listed under the
+address players connect to, with live status. Built so more panels (WISP, PufferPanel…) can be added.
+
+Later (not started): file library, more server panels (WISP, PufferPanel), automatic NetBird enrolment, event feedback and history,
 date-availability polls linked to an event, duplicating a past event.

@@ -24,7 +24,8 @@ is provided without warranty. Third-party dependencies retain their own licenses
 - **Email**: invitations, vote requests and reminders with a personal link that signs the recipient in.
 - **Automatic reminders**: before an answer deadline, before a poll closes and before an event starts, each sent once.
 - **Sign-in**: email and password, or a one-time email link.
-- **Servers** — list your game servers with address, password and a status you set by hand, and describe the
+- **Servers** — connect a game server panel (CubeCoders AMP or Pterodactyl) to list everything running on it with
+  live status, or add single servers by hand with address, password and a status you set yourself; describe the
   LAN-over-internet network your group uses (NetBird, ZeroTier, Tailscale…) so members can ask for access.
 
 ## Install with Docker
@@ -89,6 +90,23 @@ internet.
 When an organizer types a game name, the server asks the public Steam store for matching
 titles to fill in the form. This needs no account or key. Without internet the lookup simply
 reports that Steam can't be reached and games are added by hand as custom games.
+
+### Server panels
+
+On the Servers page an organizer can connect a control panel. You give the address players connect to
+(host name or IP) and the panel's own address and sign-in details; the app lists the panel's game servers
+under that address, each with its own port, and refreshes their status about once a minute while someone
+is looking.
+
+| Panel | What you enter | Notes |
+| --- | --- | --- |
+| CubeCoders AMP | Address of the AMP controller, a username and password | Use a separate AMP account without two-step sign-in whose role may only view instances. |
+| Pterodactyl | Panel address and an account API key (`ptlc_…`) | Lists the servers that account can see. |
+
+The sign-in details are stored in the installation's database (in `DATA_DIR`) and are never sent back to a
+browser. The app container must be able to reach the panel's address. Any organizer of a group can connect
+a panel, which makes the app call the address they enter, so only make people organizer whom you trust on
+your network. Other panels can be added in `src/lib/panels/`.
 
 ## Development
 
