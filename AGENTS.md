@@ -36,5 +36,6 @@ use the editor.
 - **Sign-in is the app's own** cookie session (`src/lib/auth.server.ts`). Every server function checks its caller with `requireUser`, `requireMember`, `requireOrganizer` or `requireAdmin`; route guards protect only the screens.
 - **All email goes through `sendMail`** (`src/lib/mail.server.ts`, SMTP via nodemailer) so it is recorded in the outbox; who gets a message and when is decided in `src/lib/notify.server.ts`.
 - **No remote assets.** Fonts, icons and images ship in the repo (`public/`); no CDNs or web-font links. Why: it must work on a LAN without internet.
+- **Uploaded event images stay local.** Store bounded raster uploads in the installation's SQLite file and return them only to group members; never send them to a CDN. Why: backups stay self-contained and private.
 - **Nothing personal in the repo.** No seeded users, groups or addresses; a fresh install starts at the first-run setup.
 - **Internet lookups are optional extras.** Server-side calls to outside services (the Steam game lookup in `src/lib/steam.server.ts`) must need no account or key, time out quickly and fail soft, and nothing fetched remotely is shown as an image. Why: the app must stay fully usable on a LAN without internet.

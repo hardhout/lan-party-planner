@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronLeft, HelpCircle, Mail, MapPin, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, Headphones, HelpCircle, Mail, MapPin, MessageCircle, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Empty, When } from "@/components/app/bits";
 import { EventDialog } from "@/components/app/event-form";
 import { PollDialog } from "@/components/app/poll-form";
@@ -88,6 +88,13 @@ function EventPage() {
         ) : null}
       </div>
       {event.description ? <p className="mt-4 max-w-2xl whitespace-pre-wrap text-muted-foreground">{event.description}</p> : null}
+      {event.voice_url || event.messenger_url ? <div className="mt-4 flex flex-wrap gap-2">
+        {event.voice_url ? <Button asChild variant="outline"><a href={event.voice_url} target="_blank" rel="noopener noreferrer"><Headphones className="h-4 w-4" aria-hidden /> Join voice channel</a></Button> : null}
+        {event.messenger_url ? <Button asChild variant="outline"><a href={event.messenger_url} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden /> Join messenger group</a></Button> : null}
+      </div> : null}
+      {event.invitation_image ? <div className="mt-6 aspect-video max-w-3xl overflow-hidden rounded-lg border bg-surface">
+        <img src={event.invitation_image} alt={`Invitation for ${event.title}`} width={960} height={540} fetchPriority="high" className="h-full w-full object-contain" />
+      </div> : null}
 
       <section className="mt-8 rounded-lg border border-primary/30 bg-card p-5">
         <h3 className="text-lg font-semibold">Are you coming?</h3>

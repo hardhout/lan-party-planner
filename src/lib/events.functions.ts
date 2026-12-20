@@ -3,6 +3,7 @@ import { z } from "zod";
 import { all, now, one, run, uid } from "./db.server";
 import { requireMember, requireOrganizer } from "./auth.server";
 import { eventNonResponders, inviteToEvent, remindRsvp } from "./notify.server";
+import { eventLink, invitationImage } from "./event-fields";
 
 const id = z.string().min(1).max(64);
 const iso = z.string().datetime();
@@ -10,8 +11,9 @@ const iso = z.string().datetime();
 type EventRow = {
   id: string; group_id: string; title: string; description: string; kind: string; location: string;
   starts_at: string; ends_at: string | null; rsvp_deadline: string | null;
+  voice_url: string; messenger_url: string;
 };
-const COLS = "id, group_id, title, description, kind, location, starts_at, ends_at, rsvp_deadline";
+const COLS = "id, group_id, title, description, kind, location, starts_at, ends_at, rsvp_deadline, voice_url, messenger_url";
 
 export const listEvents = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ groupId: id }).parse(d))
@@ -31,23 +33,24 @@ const eventInput = z.object({
   groupId: id, id: id.optional(), title: z.string().trim().min(1).max(120), description: z.string().trim().max(4000),
   kind: z.enum(["physical", "online", "hybrid"]), location: z.string().trim().max(200),
   startsAt: iso, endsAt: iso.nullable(), rsvpDeadline: iso.nullable(),
+  voiceUrl: eventLink, messengerUrl: eventLink, invitationImage,
 });
 
 export const saveEvent = createServerFn({ method: "POST" })
   .inputValidator((d) => eventInput.parse(d))
   .handler(async ({ data }) => {
     const user = requireOrganizer(data.groupId);
-    const v = [data.title, data.description, data.kind, data.location, data.startsAt, data.endsAt, data.rsvpDeadline] as const;
+    const v = [data.title, data.description, data.kind, data.location, data.startsAt, data.endsAt, data.rsvpDeadline, data.voiceUrl, data.messengerUrl, data.invitationImage] as const;
     if (data.id) {
       run(
-        "UPDATE events SET title = ?, description = ?, kind = ?, location = ?, starts_at = ?, ends_at = ?, rsvp_deadline = ? WHERE id = ? AND group_id = ?",
+        "UPDATE events SET title = ?, description = ?, kind = ?, location = ?, starts_at = ?, ends_at = ?, rsvp_deadline = ?, voice_url = ?, messenger_url = ?, invitation_image = ? WHERE id = ? AND group_id = ?",
         ...v, data.id, data.groupId,
       );
       return { id: data.id };
     }
     const eid = uid();
     run(
-      "INSERT INTO events (title, description, kind, location, starts_at, ends_at, rsvp_deadline, id, group_id, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO events (title, description, kind, location, starts_at, ends_at, rsvp_deadline, voice_url, messenger_url, invitation_image, id, group_id, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       ...v, eid, data.groupId, user.id, now(),
     );
     return { id: eid };
@@ -64,6 +67,7 @@ export const getEvent = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const event = loadEvent(data.eventId);
     const { user, role } = requireMember(event.group_id);
+    const image = one<{ invitation_image: string }>("SELECT invitation_image FROM events WHERE id = ?", event.id)?.invitation_image ?? "";
     const rsvps = all<{ user_id: string; name: string; status: string }>(
       "SELECT r.user_id, u.name, r.status FROM rsvps r JOIN users u ON u.id = r.user_id WHERE r.event_id = ? ORDER BY u.name",
       event.id,
@@ -79,7 +83,7 @@ export const getEvent = createServerFn({ method: "GET" })
       user.id, event.id,
     );
     return {
-      event, role, rsvps, games, polls,
+      event: { ...event, invitation_image: image }, role, rsvps, games, polls,
       myStatus: rsvps.find((r) => r.user_id === user.id)?.status ?? null,
       waitingFor: eventNonResponders(event.id, event.group_id).map((p) => p.name),
     };

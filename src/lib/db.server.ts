@@ -99,6 +99,19 @@ export function getDb(): DatabaseSync {
   const conn = new sqlite.DatabaseSync(join(dir, "lan-party-planner.db"));
   conn.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
   conn.exec(SCHEMA);
+  // Additive upgrades keep existing installations and events intact.
+  const eventColumns = new Set((conn.prepare("PRAGMA table_info(events)").all() as { name: string }[]).map((c) => c.name));
+  conn.exec("BEGIN");
+  try {
+    for (const column of ["invitation_image", "voice_url", "messenger_url"]) {
+      if (!eventColumns.has(column)) conn.exec(`ALTER TABLE events ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
+    }
+    conn.exec("COMMIT");
+  } catch (error) {
+    conn.exec("ROLLBACK");
+    conn.close();
+    throw error;
+  }
   db = conn;
   return conn;
 }
