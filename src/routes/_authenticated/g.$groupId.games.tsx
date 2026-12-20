@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, Field } from "@/components/app/bits";
 import { SuggestInput } from "@/components/app/suggest-input";
@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/use-action";
 import { GENRES, MULTIPLAYER_TYPES, PLATFORMS } from "@/lib/game-lookup";
+import { buyDownloadLink } from "@/lib/game-fields";
 import { deleteGame, getGameInfo, saveGame, searchGameInfo, type Game } from "@/lib/games.functions";
 import { pageHead } from "@/lib/head";
 import { gamesQuery, groupQuery } from "@/lib/queries";
@@ -71,6 +72,11 @@ function Games() {
                   ) : null}
                 </div>
                 {g.description ? <p className="mt-3 text-sm text-muted-foreground">{g.description}</p> : null}
+                {g.buy_download_url ? (
+                  <a href={g.buy_download_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 self-start text-sm text-primary underline-offset-4 hover:underline">
+                    <ExternalLink className="h-4 w-4" aria-hidden /> Buy or download
+                  </a>
+                ) : null}
                 {g.install_notes ? (
                   <details className="mt-3 text-sm">
                     <summary className="cursor-pointer text-primary">How to install</summary>
@@ -95,7 +101,7 @@ function players(g: Game): string {
 
 type GameForm = {
   name: string; genre: string; releaseYear: string; minPlayers: string; maxPlayers: string;
-  multiplayerType: string; platform: string; description: string; installNotes: string;
+  multiplayerType: string; platform: string; description: string; installNotes: string; buyDownloadUrl: string;
 };
 
 const numText = (n: number | null | undefined) => (n == null ? "" : String(n));
@@ -107,6 +113,7 @@ function initialForm(game?: Game): GameForm {
     minPlayers: numText(game?.min_players), maxPlayers: numText(game?.max_players),
     multiplayerType: game?.multiplayer_type ?? "", platform: game?.platform ?? "",
     description: game?.description ?? "", installNotes: game?.install_notes ?? "",
+    buyDownloadUrl: game?.buy_download_url ?? "",
   };
 }
 
@@ -127,6 +134,7 @@ function GameDialog({ groupId, game, trigger }: { groupId: string; game?: Game; 
 
 function GameFormBody({ groupId, game, onDone }: { groupId: string; game?: Game; onDone: () => void }) {
   const [form, setForm] = useState<GameForm>(() => initialForm(game));
+  const [linkError, setLinkError] = useState("");
   const set = (patch: Partial<GameForm>) => setForm((f) => ({ ...f, ...patch }));
 
   // Steam lookup: runs while the name is being typed, until a match is picked or "custom game" is chosen.
@@ -176,10 +184,16 @@ function GameFormBody({ groupId, game, onDone }: { groupId: string; game?: Game;
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
+        const link = buyDownloadLink.safeParse(form.buyDownloadUrl);
+        if (!link.success) {
+          setLinkError("Enter a complete http:// or https:// buy or download link, without a username or password.");
+          return;
+        }
+        setLinkError("");
         save.mutate({
           groupId, ...(game ? { id: game.id } : {}), name: form.name, description: form.description, genre: form.genre,
           releaseYear: toNum(form.releaseYear), minPlayers: toNum(form.minPlayers), maxPlayers: toNum(form.maxPlayers),
-          multiplayerType: form.multiplayerType, platform: form.platform, installNotes: form.installNotes,
+          multiplayerType: form.multiplayerType, platform: form.platform, installNotes: form.installNotes, buyDownloadUrl: link.data,
         });
       }}
     >
@@ -258,6 +272,10 @@ function GameFormBody({ groupId, game, onDone }: { groupId: string; game?: Game;
       <Field label="Description">
         <Textarea name="description" rows={3} maxLength={2000} value={form.description} onChange={(e) => set({ description: e.target.value })} />
       </Field>
+      <Field label="Buy or download link (optional)" hint="A complete http:// or https:// link to a store or download page.">
+        <Input name="buyDownloadUrl" type="url" maxLength={2000} placeholder="https://store.steampowered.com/app/240/" value={form.buyDownloadUrl} aria-invalid={!!linkError} aria-describedby={linkError ? "game-link-error" : undefined} onChange={(e) => { set({ buyDownloadUrl: e.target.value }); setLinkError(""); }} />
+      </Field>
+      {linkError ? <p id="game-link-error" role="alert" className="text-sm text-destructive">{linkError}</p> : null}
       <Field label="How to install" hint="Steps, patches and server details people need before the party.">
         <Textarea name="installNotes" rows={4} maxLength={4000} value={form.installNotes} onChange={(e) => set({ installNotes: e.target.value })} />
       </Field>

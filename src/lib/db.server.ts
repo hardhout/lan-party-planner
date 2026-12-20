@@ -101,11 +101,13 @@ export function getDb(): DatabaseSync {
   conn.exec(SCHEMA);
   // Additive upgrades keep existing installations and events intact.
   const eventColumns = new Set((conn.prepare("PRAGMA table_info(events)").all() as { name: string }[]).map((c) => c.name));
+  const gameColumns = new Set((conn.prepare("PRAGMA table_info(games)").all() as { name: string }[]).map((c) => c.name));
   conn.exec("BEGIN");
   try {
     for (const column of ["invitation_image", "voice_url", "messenger_url"]) {
       if (!eventColumns.has(column)) conn.exec(`ALTER TABLE events ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
     }
+    if (!gameColumns.has("buy_download_url")) conn.exec("ALTER TABLE games ADD COLUMN buy_download_url TEXT NOT NULL DEFAULT ''");
     conn.exec("COMMIT");
   } catch (error) {
     conn.exec("ROLLBACK");
