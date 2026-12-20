@@ -28,7 +28,7 @@ is provided without warranty. Third-party dependencies retain their own licenses
 ## Install with Docker
 
 ```bash
-git clone https://github.com/YOUR-GITHUB-NAME/lan-party-planner.git
+git clone https://github.com/hardhout/lan-party-planner.git
 cd lan-party-planner
 docker compose up -d --build
 ```
@@ -45,7 +45,7 @@ container first) to back up the whole installation.
 ```yaml
 services:
   lan-party-planner:
-    image: ghcr.io/YOUR-GITHUB-NAME/lan-party-planner:latest
+    image: ghcr.io/hardhout/lan-party-planner:latest
     restart: unless-stopped
     ports:
       - "3000:3000"
@@ -56,9 +56,9 @@ services:
 ```
 
 The image is built and published to the GitHub Container Registry by the
-workflow in `.github/workflows/docker.yml` on every push to `main`. Replace
-`YOUR-GITHUB-NAME` with the account that hosts the repository, and make the
-package public in GitHub if others should be able to pull it.
+workflow in `.github/workflows/docker.yml` on every push to `main` in
+`hardhout/lan-party-planner`. Make the package public in GitHub if others should
+be able to pull it.
 
 ## Configuration
 
