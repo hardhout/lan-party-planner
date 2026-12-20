@@ -7,6 +7,13 @@ people who haven't answered yet.
 Self-hosted and self-contained: one container, one data folder, no outside
 accounts or database services.
 
+## License
+
+LAN Party Planner is licensed under the [MIT License](LICENSE). You may download,
+use, modify and redistribute it, including for commercial use. Copies and
+substantial portions must retain the copyright and license notice. The software
+is provided without warranty. Third-party dependencies retain their own licenses.
+
 ## Features
 
 - **Groups**: one installation serves several separate groups, each with its own members, events, games and polls.
