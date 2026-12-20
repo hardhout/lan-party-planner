@@ -10,33 +10,221 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as LinkRouteImport } from './routes/link'
+import { Route as SetupRouteImport } from './routes/setup'
+import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
+import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedGroupsRouteImport } from './routes/_authenticated/groups'
+import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as AuthenticatedGGroupIdRouteImport } from './routes/_authenticated/g.$groupId'
+import { Route as AuthenticatedGGroupIdIndexRouteImport } from './routes/_authenticated/g.$groupId.index'
+import { Route as AuthenticatedGGroupIdGamesRouteImport } from './routes/_authenticated/g.$groupId.games'
+import { Route as AuthenticatedGGroupIdMembersRouteImport } from './routes/_authenticated/g.$groupId.members'
+import { Route as AuthenticatedGGroupIdEventsEventIdRouteImport } from './routes/_authenticated/g.$groupId.events.$eventId'
+import { Route as AuthenticatedGGroupIdPollsIndexRouteImport } from './routes/_authenticated/g.$groupId.polls.index'
+import { Route as AuthenticatedGGroupIdPollsPollIdRouteImport } from './routes/_authenticated/g.$groupId.polls.$pollId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LinkRoute = LinkRouteImport.update({
+  id: '/link',
+  path: '/link',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SetupRoute = SetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedGroupsRoute = AuthenticatedGroupsRouteImport.update({
+  id: '/groups',
+  path: '/groups',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedGGroupIdRoute = AuthenticatedGGroupIdRouteImport.update({
+  id: '/g/$groupId',
+  path: '/g/$groupId',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedGGroupIdIndexRoute =
+  AuthenticatedGGroupIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedGGroupIdRoute,
+  } as any)
+const AuthenticatedGGroupIdGamesRoute =
+  AuthenticatedGGroupIdGamesRouteImport.update({
+    id: '/games',
+    path: '/games',
+    getParentRoute: () => AuthenticatedGGroupIdRoute,
+  } as any)
+const AuthenticatedGGroupIdMembersRoute =
+  AuthenticatedGGroupIdMembersRouteImport.update({
+    id: '/members',
+    path: '/members',
+    getParentRoute: () => AuthenticatedGGroupIdRoute,
+  } as any)
+const AuthenticatedGGroupIdEventsEventIdRoute =
+  AuthenticatedGGroupIdEventsEventIdRouteImport.update({
+    id: '/events/$eventId',
+    path: '/events/$eventId',
+    getParentRoute: () => AuthenticatedGGroupIdRoute,
+  } as any)
+const AuthenticatedGGroupIdPollsIndexRoute =
+  AuthenticatedGGroupIdPollsIndexRouteImport.update({
+    id: '/polls/',
+    path: '/polls/',
+    getParentRoute: () => AuthenticatedGGroupIdRoute,
+  } as any)
+const AuthenticatedGGroupIdPollsPollIdRoute =
+  AuthenticatedGGroupIdPollsPollIdRouteImport.update({
+    id: '/polls/$pollId',
+    path: '/polls/$pollId',
+    getParentRoute: () => AuthenticatedGGroupIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/link': typeof LinkRoute
+  '/setup': typeof SetupRoute
+  '/account': typeof AuthenticatedAccountRoute
+  '/admin': typeof AuthenticatedAdminRoute
+  '/groups': typeof AuthenticatedGroupsRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/g/$groupId': typeof AuthenticatedGGroupIdRouteWithChildren
+  '/g/$groupId/games': typeof AuthenticatedGGroupIdGamesRoute
+  '/g/$groupId/members': typeof AuthenticatedGGroupIdMembersRoute
+  '/g/$groupId/': typeof AuthenticatedGGroupIdIndexRoute
+  '/g/$groupId/events/$eventId': typeof AuthenticatedGGroupIdEventsEventIdRoute
+  '/g/$groupId/polls/$pollId': typeof AuthenticatedGGroupIdPollsPollIdRoute
+  '/g/$groupId/polls/': typeof AuthenticatedGGroupIdPollsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/link': typeof LinkRoute
+  '/setup': typeof SetupRoute
+  '/account': typeof AuthenticatedAccountRoute
+  '/admin': typeof AuthenticatedAdminRoute
+  '/groups': typeof AuthenticatedGroupsRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/g/$groupId/games': typeof AuthenticatedGGroupIdGamesRoute
+  '/g/$groupId/members': typeof AuthenticatedGGroupIdMembersRoute
+  '/g/$groupId': typeof AuthenticatedGGroupIdIndexRoute
+  '/g/$groupId/events/$eventId': typeof AuthenticatedGGroupIdEventsEventIdRoute
+  '/g/$groupId/polls/$pollId': typeof AuthenticatedGGroupIdPollsPollIdRoute
+  '/g/$groupId/polls': typeof AuthenticatedGGroupIdPollsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/link': typeof LinkRoute
+  '/setup': typeof SetupRoute
+  '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/groups': typeof AuthenticatedGroupsRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/_authenticated/g/$groupId': typeof AuthenticatedGGroupIdRouteWithChildren
+  '/_authenticated/g/$groupId/games': typeof AuthenticatedGGroupIdGamesRoute
+  '/_authenticated/g/$groupId/members': typeof AuthenticatedGGroupIdMembersRoute
+  '/_authenticated/g/$groupId/': typeof AuthenticatedGGroupIdIndexRoute
+  '/_authenticated/g/$groupId/events/$eventId': typeof AuthenticatedGGroupIdEventsEventIdRoute
+  '/_authenticated/g/$groupId/polls/$pollId': typeof AuthenticatedGGroupIdPollsPollIdRoute
+  '/_authenticated/g/$groupId/polls/': typeof AuthenticatedGGroupIdPollsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/link'
+    | '/setup'
+    | '/account'
+    | '/admin'
+    | '/groups'
+    | '/invite/$token'
+    | '/g/$groupId'
+    | '/g/$groupId/games'
+    | '/g/$groupId/members'
+    | '/g/$groupId/'
+    | '/g/$groupId/events/$eventId'
+    | '/g/$groupId/polls/$pollId'
+    | '/g/$groupId/polls/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/auth'
+    | '/link'
+    | '/setup'
+    | '/account'
+    | '/admin'
+    | '/groups'
+    | '/invite/$token'
+    | '/g/$groupId/games'
+    | '/g/$groupId/members'
+    | '/g/$groupId'
+    | '/g/$groupId/events/$eventId'
+    | '/g/$groupId/polls/$pollId'
+    | '/g/$groupId/polls'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authenticated'
+    | '/auth'
+    | '/link'
+    | '/setup'
+    | '/_authenticated/account'
+    | '/_authenticated/admin'
+    | '/_authenticated/groups'
+    | '/invite/$token'
+    | '/_authenticated/g/$groupId'
+    | '/_authenticated/g/$groupId/games'
+    | '/_authenticated/g/$groupId/members'
+    | '/_authenticated/g/$groupId/'
+    | '/_authenticated/g/$groupId/events/$eventId'
+    | '/_authenticated/g/$groupId/polls/$pollId'
+    | '/_authenticated/g/$groupId/polls/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  AuthRoute: typeof AuthRoute
+  LinkRoute: typeof LinkRoute
+  SetupRoute: typeof SetupRoute
+  InviteTokenRoute: typeof InviteTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +236,163 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/link': {
+      id: '/link'
+      path: '/link'
+      fullPath: '/link'
+      preLoaderRoute: typeof LinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/setup': {
+      id: '/setup'
+      path: '/setup'
+      fullPath: '/setup'
+      preLoaderRoute: typeof SetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/account': {
+      id: '/_authenticated/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AuthenticatedAccountRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/groups': {
+      id: '/_authenticated/groups'
+      path: '/groups'
+      fullPath: '/groups'
+      preLoaderRoute: typeof AuthenticatedGroupsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/g/$groupId': {
+      id: '/_authenticated/g/$groupId'
+      path: '/g/$groupId'
+      fullPath: '/g/$groupId'
+      preLoaderRoute: typeof AuthenticatedGGroupIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/g/$groupId/': {
+      id: '/_authenticated/g/$groupId/'
+      path: '/'
+      fullPath: '/g/$groupId/'
+      preLoaderRoute: typeof AuthenticatedGGroupIdIndexRouteImport
+      parentRoute: typeof AuthenticatedGGroupIdRoute
+    }
+    '/_authenticated/g/$groupId/games': {
+      id: '/_authenticated/g/$groupId/games'
+      path: '/games'
+      fullPath: '/g/$groupId/games'
+      preLoaderRoute: typeof AuthenticatedGGroupIdGamesRouteImport
+      parentRoute: typeof AuthenticatedGGroupIdRoute
+    }
+    '/_authenticated/g/$groupId/members': {
+      id: '/_authenticated/g/$groupId/members'
+      path: '/members'
+      fullPath: '/g/$groupId/members'
+      preLoaderRoute: typeof AuthenticatedGGroupIdMembersRouteImport
+      parentRoute: typeof AuthenticatedGGroupIdRoute
+    }
+    '/_authenticated/g/$groupId/events/$eventId': {
+      id: '/_authenticated/g/$groupId/events/$eventId'
+      path: '/events/$eventId'
+      fullPath: '/g/$groupId/events/$eventId'
+      preLoaderRoute: typeof AuthenticatedGGroupIdEventsEventIdRouteImport
+      parentRoute: typeof AuthenticatedGGroupIdRoute
+    }
+    '/_authenticated/g/$groupId/polls/': {
+      id: '/_authenticated/g/$groupId/polls/'
+      path: '/polls'
+      fullPath: '/g/$groupId/polls/'
+      preLoaderRoute: typeof AuthenticatedGGroupIdPollsIndexRouteImport
+      parentRoute: typeof AuthenticatedGGroupIdRoute
+    }
+    '/_authenticated/g/$groupId/polls/$pollId': {
+      id: '/_authenticated/g/$groupId/polls/$pollId'
+      path: '/polls/$pollId'
+      fullPath: '/g/$groupId/polls/$pollId'
+      preLoaderRoute: typeof AuthenticatedGGroupIdPollsPollIdRouteImport
+      parentRoute: typeof AuthenticatedGGroupIdRoute
+    }
   }
 }
 
+interface AuthenticatedGGroupIdRouteChildren {
+  AuthenticatedGGroupIdGamesRoute: typeof AuthenticatedGGroupIdGamesRoute
+  AuthenticatedGGroupIdMembersRoute: typeof AuthenticatedGGroupIdMembersRoute
+  AuthenticatedGGroupIdIndexRoute: typeof AuthenticatedGGroupIdIndexRoute
+  AuthenticatedGGroupIdEventsEventIdRoute: typeof AuthenticatedGGroupIdEventsEventIdRoute
+  AuthenticatedGGroupIdPollsPollIdRoute: typeof AuthenticatedGGroupIdPollsPollIdRoute
+  AuthenticatedGGroupIdPollsIndexRoute: typeof AuthenticatedGGroupIdPollsIndexRoute
+}
+
+const AuthenticatedGGroupIdRouteChildren: AuthenticatedGGroupIdRouteChildren = {
+  AuthenticatedGGroupIdGamesRoute: AuthenticatedGGroupIdGamesRoute,
+  AuthenticatedGGroupIdMembersRoute: AuthenticatedGGroupIdMembersRoute,
+  AuthenticatedGGroupIdIndexRoute: AuthenticatedGGroupIdIndexRoute,
+  AuthenticatedGGroupIdEventsEventIdRoute:
+    AuthenticatedGGroupIdEventsEventIdRoute,
+  AuthenticatedGGroupIdPollsPollIdRoute: AuthenticatedGGroupIdPollsPollIdRoute,
+  AuthenticatedGGroupIdPollsIndexRoute: AuthenticatedGGroupIdPollsIndexRoute,
+}
+
+const AuthenticatedGGroupIdRouteWithChildren =
+  AuthenticatedGGroupIdRoute._addFileChildren(
+    AuthenticatedGGroupIdRouteChildren,
+  )
+
+interface AuthenticatedRouteChildren {
+  AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
+  AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedGroupsRoute: typeof AuthenticatedGroupsRoute
+  AuthenticatedGGroupIdRoute: typeof AuthenticatedGGroupIdRouteWithChildren
+}
+
+const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedAccountRoute: AuthenticatedAccountRoute,
+  AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedGroupsRoute: AuthenticatedGroupsRoute,
+  AuthenticatedGGroupIdRoute: AuthenticatedGGroupIdRouteWithChildren,
+}
+
+const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
+  AuthenticatedRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  AuthRoute: AuthRoute,
+  LinkRoute: LinkRoute,
+  SetupRoute: SetupRoute,
+  InviteTokenRoute: InviteTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

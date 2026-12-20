@@ -1,29 +1,88 @@
-# Welcome to your Lovable project
+# LAN Party Planner
 
-This project was built with [Lovable](https://lovable.dev).
+Plan LAN parties with your gaming group without chasing anyone through chat:
+pick a date, vote on games, see who's coming, and let reminders go only to the
+people who haven't answered yet.
 
-## Build with Lovable
+Self-hosted and self-contained: one container, one data folder, no outside
+accounts or database services.
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+## Features
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+- **Groups**: one installation serves several separate groups, each with its own members, events, games and polls.
+- **Invitation only**: organizers invite people by email; there is no open sign-up.
+- **Events**: in person, online or both, with yes / maybe / no answers and an optional answer deadline.
+- **Games library**: a permanent collection per group, with install notes; events pick games from it.
+- **Polls**: pick one, pick several, or rate every choice (definitely / would join / not interested).
+- **Email**: invitations, vote requests and reminders with a personal link that signs the recipient in.
+- **Automatic reminders**: before an answer deadline, before a poll closes and before an event starts, each sent once.
+- **Sign-in**: email and password, or a one-time email link.
+
+## Install with Docker
+
+```bash
+git clone https://github.com/YOUR-GITHUB-NAME/lan-party-planner.git
+cd lan-party-planner
+docker compose up -d --build
+```
+
+Open `http://<your-server>:3000`. The first visit asks you to create the admin
+account. Everything is stored in `./data`; back up that folder (stop the
+container first) to back up the whole installation.
+
+## Install on TrueNAS SCALE
+
+1. Create a dataset for the app's data, for example `/mnt/tank/apps/lan-party-planner`.
+2. Go to **Apps → Discover Apps → ⋮ → Install via YAML** and paste:
+
+```yaml
+services:
+  lan-party-planner:
+    image: ghcr.io/YOUR-GITHUB-NAME/lan-party-planner:latest
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - /mnt/tank/apps/lan-party-planner:/data
+    environment:
+      TZ: Europe/Amsterdam
+```
+
+The image is built and published to the GitHub Container Registry by the
+workflow in `.github/workflows/docker.yml` on every push to `main`. Replace
+`YOUR-GITHUB-NAME` with the account that hosts the repository, and make the
+package public in GitHub if others should be able to pull it.
+
+## Configuration
+
+Email and the app's web address can be set in the app (**Installation
+settings**, admin only) or with environment variables. Settings saved in the
+app win over environment variables for email.
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `DATA_DIR` | Folder that holds the database | `/data` in Docker |
+| `PORT` | Port the app listens on | `3000` |
+| `APP_URL` | Address used for links in emails, e.g. `https://lan.example.com` | address of the last sign-in |
+| `TZ` | Time zone for dates in emails | `UTC` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Outgoing email server | not set |
+| `SMTP_SECURE` | `true` to use TLS from the start (port 465) | automatic |
+
+Without email set up, the app still works: invitation links can be copied from
+a group's **Members** page, and every message is listed under **Installation
+settings → Recent emails**.
+
+Put the app behind a reverse proxy with HTTPS if it is reachable from the
+internet.
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Requires Node.js 22.5 or newer (the database uses Node's built-in SQLite) and
+[Bun](https://bun.sh) for installing packages.
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+```bash
+bun install
+bun run dev      # data goes to ./data.local (not committed)
+bun run test
+NITRO_PRESET=node-server bun run build && node .output/server/index.mjs
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS

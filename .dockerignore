@@ -1,0 +1,10 @@
+node_modules
+.git
+.github
+.output
+dist
+.oj-cache
+.wrangler
+data.local
+*.local
+*.log

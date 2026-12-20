@@ -1,0 +1,21 @@
+services:
+  lan-party-planner:
+    build: .
+    # Or use a published image instead of building:
+    # image: ghcr.io/YOUR-GITHUB-NAME/lan-party-planner:latest
+    container_name: lan-party-planner
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/data
+    environment:
+      TZ: Europe/Amsterdam
+      # Address people use to reach the app; used for links in emails.
+      # APP_URL: https://lan.example.com
+      # Email can also be set up in the app under "Installation settings".
+      # SMTP_HOST: smtp.example.com
+      # SMTP_PORT: "587"
+      # SMTP_USER: ""
+      # SMTP_PASS: ""
+      # SMTP_FROM: "LAN Party Planner <lan@example.com>"

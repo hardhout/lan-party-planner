@@ -1,0 +1,128 @@
+// Embedded SQLite database stored inside the installation (DATA_DIR).
+// Uses Node's built-in SQLite so the app needs no outside database service.
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
+import { mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+let db: DatabaseSync | undefined;
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+  password_hash TEXT, is_admin INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS login_tokens (
+  token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TEXT NOT NULL, used_at TEXT
+);
+CREATE TABLE IF NOT EXISTS groups (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL REFERENCES users(id), created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS memberships (
+  group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL DEFAULT 'member', joined_at TEXT NOT NULL,
+  PRIMARY KEY (group_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS invitations (
+  id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  email TEXT NOT NULL, token TEXT NOT NULL UNIQUE, invited_by TEXT NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL, expires_at TEXT NOT NULL, accepted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS games (
+  id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', genre TEXT NOT NULL DEFAULT '',
+  release_year INTEGER, min_players INTEGER, max_players INTEGER,
+  multiplayer_type TEXT NOT NULL DEFAULT '', platform TEXT NOT NULL DEFAULT '',
+  install_notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS events (
+  id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'physical',
+  location TEXT NOT NULL DEFAULT '', starts_at TEXT NOT NULL, ends_at TEXT, rsvp_deadline TEXT,
+  created_by TEXT NOT NULL REFERENCES users(id), created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rsvps (
+  event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL, updated_at TEXT NOT NULL,
+  PRIMARY KEY (event_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS event_games (
+  event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  PRIMARY KEY (event_id, game_id)
+);
+CREATE TABLE IF NOT EXISTS polls (
+  id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  event_id TEXT REFERENCES events(id) ON DELETE CASCADE,
+  question TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'single', closes_at TEXT,
+  created_by TEXT NOT NULL REFERENCES users(id), created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS poll_options (
+  id TEXT PRIMARY KEY, poll_id TEXT NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
+  label TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS poll_votes (
+  poll_id TEXT NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
+  option_id TEXT NOT NULL REFERENCES poll_options(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  value INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (option_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS outbox (
+  id TEXT PRIMARY KEY, to_email TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL,
+  status TEXT NOT NULL, error TEXT, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reminder_log (
+  kind TEXT NOT NULL, ref_id TEXT NOT NULL, user_id TEXT NOT NULL, sent_at TEXT NOT NULL,
+  PRIMARY KEY (kind, ref_id, user_id)
+);
+`;
+
+export function dataDir(): string {
+  return resolve(process.env["DATA_DIR"] ?? join(process.cwd(), "data.local"));
+}
+
+export function getDb(): DatabaseSync {
+  if (db) return db;
+  const sqlite = process.getBuiltinModule("node:sqlite");
+  if (!sqlite) throw new Error("This app needs Node.js 22.5 or newer (built-in SQLite).");
+  const dir = dataDir();
+  mkdirSync(dir, { recursive: true });
+  const conn = new sqlite.DatabaseSync(join(dir, "lan-party-planner.db"));
+  conn.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+  conn.exec(SCHEMA);
+  db = conn;
+  return conn;
+}
+
+type P = SQLInputValue;
+export function all<T>(sql: string, ...params: P[]): T[] {
+  return getDb().prepare(sql).all(...params) as T[];
+}
+export function one<T>(sql: string, ...params: P[]): T | undefined {
+  return getDb().prepare(sql).get(...params) as T | undefined;
+}
+export function run(sql: string, ...params: P[]): void {
+  getDb().prepare(sql).run(...params);
+}
+export const now = (): string => new Date().toISOString();
+export const uid = (): string => crypto.randomUUID();
+
+export function getSetting(key: string): string | undefined {
+  return one<{ value: string }>("SELECT value FROM settings WHERE key = ?", key)?.value;
+}
+export function setSetting(key: string, value: string): void {
+  run(
+    "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    key,
+    value,
+  );
+}

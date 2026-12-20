@@ -28,3 +28,12 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- **Data lives inside the install.** All data is in one SQLite file under `DATA_DIR`, opened through Node's built-in `node:sqlite` in `src/lib/db.server.ts`. Do not add Lovable Cloud, Supabase or any hosted database. Why: every installed copy must run without outside accounts.
+- **Deploy target is a Node server in Docker** (`NITRO_PRESET=node-server`, see `Dockerfile`). Server code may use Node APIs; Lovable's own publish target cannot keep the database. Why: the app is distributed for Docker and TrueNAS.
+- **Sign-in is the app's own** cookie session (`src/lib/auth.server.ts`). Every server function checks its caller with `requireUser`, `requireMember`, `requireOrganizer` or `requireAdmin`; route guards protect only the screens.
+- **All email goes through `sendMail`** (`src/lib/mail.server.ts`, SMTP via nodemailer) so it is recorded in the outbox; who gets a message and when is decided in `src/lib/notify.server.ts`.
+- **No remote assets.** Fonts, icons and images ship in the repo (`public/`); no CDNs or web-font links. Why: it must work on a LAN without internet.
+- **Nothing personal in the repo.** No seeded users, groups or addresses; a fresh install starts at the first-run setup.
