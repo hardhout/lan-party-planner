@@ -28,3 +28,30 @@ export function renderErrorPage(): string {
   </body>
 </html>`;
 }
+
+/** Shown when the installation has nowhere to keep its database, such as on a host without a writable disk. */
+export function renderNoStoragePage(): string {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>LAN Party Planner can't store its data here</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <style>
+      body { font: 15px/1.6 system-ui, -apple-system, sans-serif; background: #0b0f14; color: #e6edf3; display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 1.5rem; }
+      .card { max-width: 34rem; width: 100%; padding: 2rem; border: 1px solid #263241; border-radius: 0.5rem; background: #111821; }
+      h1 { font-size: 1.25rem; margin: 0 0 0.75rem; }
+      p { color: #9fb0c3; margin: 0 0 0.75rem; }
+      code { color: #b8f34a; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>LAN Party Planner can't store its data here</h1>
+      <p>This app keeps everything in a database file inside its own installation, and this server has no place to save one.</p>
+      <p>Install it with Docker or on TrueNAS as described in the README, and make sure the folder set as <code>DATA_DIR</code> can be written to.</p>
+    </div>
+  </body>
+</html>`;
+}

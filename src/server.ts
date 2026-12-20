@@ -1,7 +1,7 @@
 import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
-import { renderErrorPage } from "./lib/error-page";
+import { renderErrorPage, renderNoStoragePage } from "./lib/error-page";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -16,6 +16,21 @@ async function getServerEntry(): Promise<ServerEntry> {
   const m = await import("@tanstack/react-start/server-entry");
   serverEntry = (m.default ?? m) as ServerEntry;
   return serverEntry;
+}
+
+let storageReady = false;
+
+// The app is useless without its database file. Where none can be opened (a host without a
+// writable disk, or a DATA_DIR the server may not write to) say so, instead of a blank page.
+async function hasStorage(): Promise<boolean> {
+  if (storageReady) return true;
+  try {
+    (await import("./lib/db.server")).getDb();
+    storageReady = true;
+  } catch (error) {
+    console.error("The database could not be opened:", error);
+  }
+  return storageReady;
 }
 
 // h3 swallows in-handler throws into a normal 500 Response with body
@@ -50,6 +65,12 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (!(await hasStorage())) {
+        return new Response(renderNoStoragePage(), {
+          status: 503,
+          headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+        });
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
