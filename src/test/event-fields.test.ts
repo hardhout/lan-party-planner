@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventLink, invitationImage, MAX_INVITATION_BYTES } from "@/lib/event-fields";
+import { eventLink, invitationImage } from "@/lib/event-fields";
 
 describe("event extras", () => {
   it("allows optional voice and messenger links, and complete web links", () => {
@@ -17,8 +17,8 @@ describe("event extras", () => {
       expect(invitationImage.safeParse(value).success).toBe(false);
     }
   });
-  it("limits uploaded images to 2 MB", () => {
-    const image = "\x89PNG\r\n\x1a\n" + "x".repeat(MAX_INVITATION_BYTES - 8);
+  it("limits uploaded images to 5 MB", () => {
+    const image = "\x89PNG\r\n\x1a\n" + "x".repeat(5 * 1024 * 1024 - 8);
     expect(invitationImage.safeParse("data:image/png;base64," + btoa(image)).success).toBe(true);
     expect(invitationImage.safeParse("data:image/png;base64," + btoa(image + "x")).success).toBe(false);
   });

@@ -108,7 +108,7 @@ export function EventDialog(props: {
           <Field label="Messenger group link (optional)" hint="Paste the full invitation link to your group chat.">
             <Input name="messengerUrl" type="url" maxLength={2000} defaultValue={event?.messenger_url ?? ""} placeholder="https://…" />
           </Field>
-          <Field label="Invitation image (optional)" hint="PNG, JPEG, WebP or GIF, up to 2 MB. Stored inside this installation.">
+          <Field label="Invitation image (optional)" hint="PNG, JPEG, WebP or GIF, up to 5 MB. Stored inside this installation.">
             <Input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={save.isPending} onChange={(e) => {
               reader.current?.abort();
               setReadingImage(false);
@@ -116,7 +116,7 @@ export function EventDialog(props: {
               const file = e.currentTarget.files?.[0];
               if (!file) return;
               if (file.size > MAX_INVITATION_BYTES) {
-                setImageError("Choose an image up to 2 MB.");
+                setImageError("Choose an image up to 5 MB.");
                 e.currentTarget.value = "";
                 return;
               }
@@ -127,7 +127,7 @@ export function EventDialog(props: {
                 setReadingImage(false);
                 const result = invitationImage.safeParse(nextReader.result);
                 if (result.success) setImage(result.data);
-                else setImageError("Choose a PNG, JPEG, WebP or GIF image up to 2 MB.");
+                else setImageError("Choose a PNG, JPEG, WebP or GIF image up to 5 MB.");
               };
               nextReader.onerror = () => {
                 setReadingImage(false);

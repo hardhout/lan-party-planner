@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const MAX_INVITATION_BYTES = 2 * 1024 * 1024;
+export const MAX_INVITATION_BYTES = 5 * 1024 * 1024;
 
 export const eventLink = z.string().trim().max(2000).refine((value) => {
   if (!value) return true;
@@ -30,4 +30,4 @@ export const invitationImage = z.string().max(Math.ceil(MAX_INVITATION_BYTES / 3
   } catch {
     return false;
   }
-}, "Choose a PNG, JPEG, WebP or GIF image up to 2 MB.");
+}, "Choose a PNG, JPEG, WebP or GIF image up to 5 MB.");
