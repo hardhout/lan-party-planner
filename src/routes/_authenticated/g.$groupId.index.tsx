@@ -3,12 +3,15 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { MapPin, Plus } from "lucide-react";
 import { Empty, When } from "@/components/app/bits";
 import { EventDialog } from "@/components/app/event-form";
+import { EventActions } from "@/components/app/event-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { eventsQuery, groupQuery } from "@/lib/queries";
+import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/_authenticated/g/$groupId/")({
   loader: ({ context, params }) => context.queryClient.ensureQueryData(eventsQuery(params.groupId)),
+  head: () => pageHead("Events", "Upcoming LAN parties and past events for your group."),
   errorComponent: () => <Empty title="Events could not be loaded" />,
   notFoundComponent: () => <Empty title="Not found" />,
   component: Events,
@@ -25,12 +28,12 @@ function Events() {
   const upcoming = events.filter((e) => (e.ends_at ?? e.starts_at) >= nowIso).reverse();
   const past = events.filter((e) => (e.ends_at ?? e.starts_at) < nowIso);
 
-  const card = (e: (typeof events)[number]) => (
-    <li key={e.id}>
+  const card = (e: (typeof events)[number], showActions: boolean) => (
+    <li key={e.id} className="rounded-lg border border-border bg-card transition-colors hover:border-primary/60">
       <Link
         to="/g/$groupId/events/$eventId"
         params={{ groupId, eventId: e.id }}
-        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-lg border border-border bg-card p-4 transition-colors hover:border-primary/60"
+        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-lg p-4"
       >
         <div className="min-w-0">
           <p className="label-mono"><When iso={e.starts_at} /></p>
@@ -46,6 +49,7 @@ function Events() {
           <Badge variant="outline" className="border-warn/60 text-warn">Answer needed</Badge>
         )}
       </Link>
+      {showActions ? <div className="px-4 pb-4"><EventActions event={e} groupId={groupId} /></div> : null}
     </li>
   );
 
@@ -67,13 +71,13 @@ function Events() {
             {group.role === "organizer" ? "Plan the next LAN party and invite the group." : "Your organizer hasn't planned the next LAN party yet."}
           </Empty>
         ) : (
-          <ul className="grid gap-3">{upcoming.map(card)}</ul>
+          <ul className="grid gap-3">{upcoming.map((e) => card(e, true))}</ul>
         )}
       </div>
       {past.length > 0 ? (
         <>
           <h2 className="mt-10 text-xl font-semibold">Past</h2>
-          <ul className="mt-4 grid gap-3 opacity-80">{past.map(card)}</ul>
+          <ul className="mt-4 grid gap-3 opacity-80">{past.map((e) => card(e, false))}</ul>
         </>
       ) : null}
     </section>

@@ -47,7 +47,7 @@ function Games() {
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {games.map((g) => (
-              <li key={g.id} className="flex flex-col rounded-lg border border-border bg-card p-4">
+              <li key={g.id} id={`game-${g.id}`} className="flex scroll-mt-6 flex-col rounded-lg border border-border bg-card p-4 target:border-primary">
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                   <div className="min-w-0">
                     <h3 className="truncate text-lg font-semibold">{g.name}</h3>
