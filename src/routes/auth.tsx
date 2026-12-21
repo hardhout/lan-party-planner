@@ -32,7 +32,11 @@ function Auth() {
 
   const signIn = useAction((d: { email: string; password: string }) => callLogin({ data: d }), {
     onDone: (r) => {
-      if (!r.ok) return void toast.error(r.error);
+      if (!r.ok) {
+        toast.error(r.error, { id: "password-sign-in-error" });
+        return;
+      }
+      toast.dismiss("password-sign-in-error");
       // The auth guard on this page sends signed-in people on to where they were going.
       void router.invalidate();
     },

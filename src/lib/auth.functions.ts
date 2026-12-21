@@ -7,6 +7,7 @@ import {
 } from "./auth.server";
 import { sendMail } from "./mail.server";
 import { ensureScheduler } from "./notify.server";
+import { clearLoginFailures, currentLoginBlock, noteLoginFailure } from "./login-guard.server";
 
 const email = z.string().trim().toLowerCase().email().max(200);
 const password = z.string().min(8, "Use at least 8 characters.").max(200);
@@ -40,12 +41,16 @@ export const setupAdmin = createServerFn({ method: "POST" })
 export const login = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ email, password: z.string().max(200) }).parse(d))
   .handler(async ({ data }) => {
+    const blocked = currentLoginBlock(data.email);
+    if (blocked) return { ok: false as const, error: blocked };
     const u = one<{ id: string; password_hash: string | null }>(
       "SELECT id, password_hash FROM users WHERE email = ?", data.email,
     );
     if (!u || !verifyPassword(data.password, u.password_hash)) {
-      return { ok: false as const, error: "Wrong email or password." };
+      const lockout = noteLoginFailure(data.email);
+      return { ok: false as const, error: lockout ?? "Wrong email or password." };
     }
+    clearLoginFailures(data.email);
     startSession(u.id);
     return { ok: true as const };
   });

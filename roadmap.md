@@ -10,5 +10,8 @@ access requests, "needs the network" on games and servers, event page notice and
 Server panels (done): connect CubeCoders AMP or Pterodactyl per group; its servers are listed under the
 address players connect to, with live status. Built so more panels (WISP, PufferPanel…) can be added.
 
+Sign-in protection (done): five failed password attempts within 10 minutes lock the client address for
+15 minutes; successful sign-in clears its failures. Trusted forwarding headers are opt-in.
+
 Later (not started): file library, more server panels (WISP, PufferPanel), automatic NetBird enrolment, event feedback and history,
 date-availability polls linked to an event, duplicating a past event.

@@ -77,6 +77,7 @@ app win over environment variables for email.
 | `TZ` | Time zone for dates in emails | `UTC` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Outgoing email server | not set |
 | `SMTP_SECURE` | `true` to use TLS from the start (port 465) | automatic |
+| `TRUST_PROXY` | `true` only behind a trusted reverse proxy that replaces `X-Forwarded-For` | `false` |
 
 Without email set up, the app still works: invitation links can be copied from
 a group's **Members** page, and every message is listed under **Installation
@@ -84,6 +85,24 @@ settings → Recent emails**.
 
 Put the app behind a reverse proxy with HTTPS if it is reachable from the
 internet.
+
+### Sign-in protection
+
+Five failed password sign-ins from the same client address within 10 minutes
+block further password attempts from that address for 15 minutes. The fifth
+failure starts the lockout; even the correct password is not accepted until it
+expires. A successful password sign-in clears that client's earlier failures.
+One-time email sign-in links are not affected.
+
+Attempts are counted inside the installation's database, using a hash of the
+client address rather than the address itself. Inactive records are removed
+after 24 hours. No external security service is required.
+
+When using a reverse proxy, set `TRUST_PROXY=true` and configure the proxy to
+**replace** incoming `X-Forwarded-For` headers with the actual client address.
+Otherwise leave it `false`: trusting headers supplied directly by visitors
+would let them evade the lockout. A proxy that makes every visitor share one
+address can also make them share a lockout.
 
 ### Game lookup
 
