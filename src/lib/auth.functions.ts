@@ -7,6 +7,7 @@ import {
 } from "./auth.server";
 import { sendMail } from "./mail.server";
 import { ensureScheduler } from "./notify.server";
+import { inviteStep } from "./rules";
 import { clearLoginFailures, currentLoginBlock, noteLoginFailure } from "./login-guard.server";
 
 const email = z.string().trim().toLowerCase().email().max(200);
@@ -99,7 +100,8 @@ export const getInvite = createServerFn({ method: "GET" })
     const inv = findInvite(data.token);
     if (!inv) return null;
     const existing = one("SELECT 1 FROM users WHERE email = ?", inv.email);
-    return { groupName: inv.group_name, email: inv.email, hasAccount: !!existing };
+    const me = currentUser();
+    return { groupName: inv.group_name, email: inv.email, step: inviteStep(inv.email, !!existing, me?.email ?? null), signedInAs: me?.email ?? null };
   });
 
 export const acceptInvite = createServerFn({ method: "POST" })
@@ -109,7 +111,12 @@ export const acceptInvite = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const inv = findInvite(data.token);
     if (!inv) throw new Error("This invitation is no longer valid.");
-    let userId = one<{ id: string }>("SELECT id FROM users WHERE email = ?", inv.email)?.id;
+    const existing = one<{ id: string }>("SELECT id FROM users WHERE email = ?", inv.email);
+    const step = inviteStep(inv.email, !!existing, currentUser()?.email ?? null);
+    // The link is known to the organizer who made it, so it must never sign anyone in to an existing account.
+    if (step === "sign-in") throw new Error("Sign in to your account first, then open the invitation again.");
+    if (step === "wrong-account") throw new Error("This invitation is for a different account. Sign out and sign in as the invited person.");
+    let userId = existing?.id;
     if (!userId) {
       if (!data.name || !data.password) throw new Error("Please enter your name and a password.");
       userId = uid();
@@ -117,13 +124,13 @@ export const acceptInvite = createServerFn({ method: "POST" })
         "INSERT INTO users (id, email, name, password_hash, is_admin, created_at) VALUES (?, ?, ?, ?, 0, ?)",
         userId, inv.email, data.name, hashPassword(data.password), now(),
       );
+      startSession(userId);
     }
     run(
       "INSERT OR IGNORE INTO memberships (group_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)",
       inv.group_id, userId, now(),
     );
     run("UPDATE invitations SET accepted_at = ? WHERE id = ?", now(), inv.id);
-    startSession(userId);
     return { groupId: inv.group_id };
   });
 

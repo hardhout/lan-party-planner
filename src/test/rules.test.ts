@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nonResponders, tallyPoll, validBallot } from "@/lib/rules";
+import { inviteStep, nonResponders, tallyPoll, validBallot } from "@/lib/rules";
 
 describe("reminders", () => {
   it("target only people who have not answered", () => {
@@ -30,5 +30,18 @@ describe("polls", () => {
         { optionId: "b", value: 1 },
       ]),
     ).toBe(false);
+  });
+});
+
+describe("invitation links", () => {
+  it("let a new person create their account", () => {
+    expect(inviteStep("new@example.com", false, null)).toBe("create-account");
+  });
+  it("never sign anyone in to an account that already exists", () => {
+    expect(inviteStep("ann@example.com", true, null)).toBe("sign-in");
+    expect(inviteStep("ann@example.com", true, "organizer@example.com")).toBe("wrong-account");
+  });
+  it("let the invited person join once they are signed in themselves", () => {
+    expect(inviteStep("ann@example.com", true, "Ann@Example.com")).toBe("join");
   });
 });

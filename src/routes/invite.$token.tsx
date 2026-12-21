@@ -1,11 +1,11 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AuthShell, Field, str } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAction } from "@/hooks/use-action";
-import { acceptInvite } from "@/lib/auth.functions";
+import { acceptInvite, logout } from "@/lib/auth.functions";
 import { pageHead } from "@/lib/head";
 import { inviteQuery } from "@/lib/queries";
 
@@ -33,18 +33,37 @@ function Invite() {
   const { token } = Route.useParams();
   const { data: invite } = useSuspenseQuery(inviteQuery(token));
   const navigate = useNavigate();
+  const router = useRouter();
   const call = useServerFn(acceptInvite);
   const accept = useAction((d: { name?: string; password?: string }) => call({ data: { token, ...d } }), {
     onDone: (r) => void navigate({ to: "/g/$groupId", params: { groupId: r.groupId } }),
   });
+  const callLogout = useServerFn(logout);
+  const signOut = useAction(() => callLogout(), { onDone: () => void router.invalidate() });
   if (!invite) return <Invalid />;
 
   return (
     <AuthShell title={`Join ${invite.groupName}`} lead={<>This invitation is for <strong className="text-foreground">{invite.email}</strong>.</>}>
-      {invite.hasAccount ? (
+      {invite.step === "join" ? (
         <Button onClick={() => accept.mutate({})} disabled={accept.isPending}>
           {accept.isPending ? "Joining…" : "Join the group"}
         </Button>
+      ) : invite.step === "sign-in" ? (
+        <div className="grid gap-4">
+          <p className="text-sm text-muted-foreground">You already have an account with this email address. Sign in first, then you can join.</p>
+          <Button asChild>
+            <Link to="/auth" search={{ next: `/invite/${token}` }}>Sign in to join</Link>
+          </Button>
+        </div>
+      ) : invite.step === "wrong-account" ? (
+        <div className="grid gap-4">
+          <p role="alert" className="text-sm text-warn">
+            You are signed in as {invite.signedInAs}. Sign out, then sign in as {invite.email} to join.
+          </p>
+          <Button variant="outline" onClick={() => signOut.mutate(undefined)} disabled={signOut.isPending}>
+            {signOut.isPending ? "Signing out…" : "Sign out"}
+          </Button>
+        </div>
       ) : (
         <form
           className="grid gap-4"

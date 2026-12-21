@@ -17,7 +17,7 @@ is provided without warranty. Third-party dependencies retain their own licenses
 ## Features
 
 - **Groups**: one installation serves several separate groups, each with its own members, events, games and polls.
-- **Invitation only**: organizers invite people by email; there is no open sign-up.
+- **Invitation only**: organizers invite people by email; there is no open sign-up. A new person sets up their account from the invitation; someone who already has an account signs in first and then joins.
 - **Events**: in person, online or both, with yes / maybe / no answers and an optional answer deadline.
 - **Games library**: a permanent collection per group, with install notes; events pick games from it.
 - **Polls**: pick one, pick several, or rate every choice (definitely / would join / not interested).

@@ -32,3 +32,16 @@ export function validBallot(mode: PollMode, ballot: { optionId: string; value: n
   if (mode === "multiple") return ballot.every((b) => b.value === 1);
   return ballot.every((b) => b.value === 0 || b.value === 1 || b.value === 2);
 }
+
+export type InviteStep = "create-account" | "join" | "sign-in" | "wrong-account";
+
+/**
+ * What the person opening an invitation link may do. The link alone never signs anyone in to an
+ * account that already exists: its owner has to be signed in already, so whoever made or saw the
+ * link cannot use it to become them.
+ */
+export function inviteStep(invitedEmail: string, hasAccount: boolean, signedInEmail: string | null): InviteStep {
+  if (!hasAccount) return "create-account";
+  if (signedInEmail === null) return "sign-in";
+  return signedInEmail.trim().toLowerCase() === invitedEmail.trim().toLowerCase() ? "join" : "wrong-account";
+}
