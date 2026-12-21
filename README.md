@@ -123,7 +123,8 @@ is looking.
 | Pterodactyl | Panel address and an account API key (`ptlc_…`) | Lists the servers that account can see. |
 
 The sign-in details are stored in the installation's database (in `DATA_DIR`) and are never sent back to a
-browser. The app container must be able to reach the panel's address. Any organizer of a group can connect
+browser. They are only ever sent to the panel address they were entered for: changing a connection's panel,
+address or account asks for the password or API key again. The app container must be able to reach the panel's address. Any organizer of a group can connect
 a panel, which makes the app call the address they enter, so only make people organizer whom you trust on
 your network. Other panels can be added in `src/lib/panels/`.
 

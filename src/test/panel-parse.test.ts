@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hostAddress, joinAddress, panelUrl } from "@/lib/panel-fields";
+import { hostAddress, joinAddress, keepsSavedSecret, panelUrl } from "@/lib/panel-fields";
 import { ampInstances, ampStatus, pterodactylServers, pterodactylStatus } from "@/lib/panels/parse";
 
 const amp = [{
@@ -84,5 +84,17 @@ describe("addresses", () => {
     expect(panelUrl.safeParse("").success).toBe(false);
     expect(panelUrl.safeParse("javascript:alert(1)").success).toBe(false);
     expect(panelUrl.safeParse("https://user:pw@panel.example.com").success).toBe(false);
+  });
+});
+
+describe("saved panel sign-in details", () => {
+  const saved = { panel: "amp", panel_url: "http://192.168.1.50:8080", panel_user: "viewer" };
+  const same = { panel: "amp", panelUrl: "http://192.168.1.50:8080/", panelUser: "viewer" };
+  it("are reused only for the same panel, address and account", () => {
+    expect(keepsSavedSecret(saved, same)).toBe(true);
+    expect(keepsSavedSecret(saved, { ...same, panelUrl: "http://evil.example.com" })).toBe(false);
+    expect(keepsSavedSecret(saved, { ...same, panelUrl: "http://192.168.1.50:8081" })).toBe(false);
+    expect(keepsSavedSecret(saved, { ...same, panel: "pterodactyl" })).toBe(false);
+    expect(keepsSavedSecret(saved, { ...same, panelUser: "admin" })).toBe(false);
   });
 });

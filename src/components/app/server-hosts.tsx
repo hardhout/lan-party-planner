@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAction } from "@/hooks/use-action";
 import { deleteHost, refreshHost, saveHost } from "@/lib/hosts.functions";
-import { hostAddress, PANELS, panelInfo, panelUrl, type PanelKind } from "@/lib/panel-fields";
+import { hostAddress, keepsSavedSecret, PANELS, panelInfo, panelUrl, type PanelKind } from "@/lib/panel-fields";
 import type { ServerReach } from "@/lib/server-fields";
 import type { Host } from "@/lib/servers.functions";
 
@@ -91,6 +91,8 @@ function HostForm({ groupId, host, onDone }: { groupId: string; host?: Host; onD
     setError("");
   };
   const info = panelInfo[form.panel];
+  // The saved password or key is only reused for the panel, address and account it was entered for.
+  const keepsSecret = host !== undefined && keepsSavedSecret(host, { ...form, panelUser: info.userLabel ? form.panelUser : "" });
   const call = useServerFn(saveHost);
   const save = useAction(() => call({ data: { groupId, ...(host ? { id: host.id } : {}), ...form, panelUser: info.userLabel ? form.panelUser : "" } }), {
     success: (r) => (r.ok ? `Connected. ${r.found} ${r.found === 1 ? "server" : "servers"} found.` : undefined),
@@ -144,8 +146,8 @@ function HostForm({ groupId, host, onDone }: { groupId: string; host?: Host; onD
           <Input name="panelUser" required maxLength={200} autoComplete="off" value={form.panelUser} onChange={(e) => set({ panelUser: e.target.value })} />
         </Field>
       ) : null}
-      <Field label={info.secretLabel} hint={host ? "Leave empty to keep the saved one." : info.secretHint}>
-        <Input name="panelSecret" type="password" required={!host} maxLength={500} autoComplete="new-password" value={form.panelSecret} onChange={(e) => set({ panelSecret: e.target.value })} />
+      <Field label={info.secretLabel} hint={keepsSecret ? "Leave empty to keep the saved one." : host ? "Needed again because the panel, its address or its account changed." : info.secretHint}>
+        <Input name="panelSecret" type="password" required={!keepsSecret} maxLength={500} autoComplete="new-password" value={form.panelSecret} onChange={(e) => set({ panelSecret: e.target.value })} />
       </Field>
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       <Button type="submit" disabled={save.isPending}>

@@ -36,3 +36,15 @@ export function joinAddress(host: string, port: number | null): string {
   if (port === null) return host;
   return host.includes(":") ? `[${host}]:${port}` : `${host}:${port}`;
 }
+
+/**
+ * Whether a saved password or API key may be used again for a changed connection. It was entered for
+ * one panel at one address, so it is only ever sent there: any other panel, address or account needs it typed again.
+ */
+export function keepsSavedSecret(
+  saved: { panel: string; panel_url: string; panel_user: string },
+  next: { panel: string; panelUrl: string; panelUser: string },
+): boolean {
+  const url = (v: string) => v.trim().replace(/\/+$/, "");
+  return saved.panel === next.panel && url(saved.panel_url) === url(next.panelUrl) && saved.panel_user === next.panelUser.trim();
+}
