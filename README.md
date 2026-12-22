@@ -63,6 +63,16 @@ workflow in `.github/workflows/docker.yml` on every push to `main` in
 `hardhout/lan-party-planner`. Make the package public in GitHub if others should
 be able to pull it.
 
+## Versioning
+
+Every GitHub Actions build publishes a versioned image tag such as
+`ghcr.io/hardhout/lan-party-planner:1.0.12` alongside `latest`. The number after
+`1.0.` is the GitHub Actions run number, so it increases with each build. The
+same version is baked into the app and shown on the sign-in/setup screens and at
+the bottom of signed-in pages. The image also records the source commit in its
+container metadata. Local builds show **Development build** unless you pass
+`--build-arg APP_VERSION=<version>` to Docker.
+
 ## Configuration
 
 Email and the app's web address can be set in the app (**Installation

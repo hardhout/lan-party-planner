@@ -1,9 +1,18 @@
 import type { ReactNode } from "react";
 import { useHydrated } from "@tanstack/react-router";
 import { Label } from "@/components/ui/label";
+import { appCommit, appVersionLabel } from "@/lib/version";
 
 export function Logo({ className = "h-7 w-7" }: { className?: string }) {
   return <img src="/favicon.svg" alt="" className={className} />;
+}
+
+export function AppVersion({ className = "" }: { className?: string }) {
+  return (
+    <span className={className} title={appCommit ? `Commit ${appCommit}` : "Version supplied when the image was built"}>
+      {appVersionLabel}
+    </span>
+  );
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -49,6 +58,7 @@ export function AuthShell({ title, lead, children }: { title: string; lead?: Rea
           {lead ? <p className="mt-2 text-sm text-muted-foreground">{lead}</p> : null}
           <div className="mt-6">{children}</div>
         </div>
+        <AppVersion className="mt-4 block text-center text-xs text-muted-foreground" />
       </div>
     </main>
   );

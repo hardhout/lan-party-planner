@@ -2,7 +2,7 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { LogOut, Settings, UserRound } from "lucide-react";
-import { Logo } from "@/components/app/bits";
+import { AppVersion, Logo } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -25,7 +25,7 @@ function Shell() {
   const signOut = useServerFn(logout);
 
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
           <Link to="/groups" className="flex min-w-0 items-center gap-2.5">
@@ -70,9 +70,12 @@ function Shell() {
           </DropdownMenu>
         </div>
       </header>
-      <div className="mx-auto max-w-5xl px-4 py-8">
+      <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
         <Outlet />
       </div>
+      <footer className="mx-auto flex w-full max-w-5xl justify-end px-4 pb-6 text-xs text-muted-foreground">
+        <AppVersion />
+      </footer>
     </div>
   );
 }

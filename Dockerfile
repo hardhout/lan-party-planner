@@ -6,6 +6,9 @@ COPY package.json bun.lock bunfig.toml ./
 RUN bun install --frozen-lockfile
 COPY . .
 ENV NITRO_PRESET=node-server
+ARG APP_VERSION=dev
+ARG APP_COMMIT=local
+ENV VITE_APP_VERSION=${APP_VERSION} VITE_APP_COMMIT=${APP_COMMIT}
 RUN bun run build
 
 FROM node:24-alpine

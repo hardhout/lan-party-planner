@@ -26,10 +26,17 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=1.0.${{ github.run_number }}
             type=semver,pattern={{version}}
+          labels: |
+            org.opencontainers.image.version=1.0.${{ github.run_number }}
+            org.opencontainers.image.revision=${{ github.sha }}
       - uses: docker/build-push-action@v6
         with:
           context: .
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            APP_VERSION=1.0.${{ github.run_number }}
+            APP_COMMIT=${{ github.sha }}
