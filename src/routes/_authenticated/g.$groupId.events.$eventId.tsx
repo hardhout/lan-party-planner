@@ -4,6 +4,7 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, ChevronLeft, HelpCircle, Mail, MapPin, Network, Pencil, Plus, Trash2, X } from "lucide-react";
 import { EventActions } from "@/components/app/event-actions";
+import { LinkedText } from "@/components/app/linked-text";
 import { Empty, When } from "@/components/app/bits";
 import { EventDialog } from "@/components/app/event-form";
 import { PollDialog } from "@/components/app/poll-form";
@@ -90,7 +91,7 @@ function EventPage() {
           </div>
         ) : null}
       </div>
-      {event.description ? <p className="mt-4 max-w-2xl whitespace-pre-wrap text-muted-foreground">{event.description}</p> : null}
+      {event.description ? <p className="mt-4 max-w-2xl whitespace-pre-wrap text-muted-foreground"><LinkedText text={event.description} /></p> : null}
       <div className="mt-4"><EventActions event={event} groupId={groupId} /></div>
       {event.invitation_image ? <div className="mt-6 aspect-video max-w-3xl overflow-hidden rounded-lg border bg-surface">
         <img src={event.invitation_image} alt={`Invitation for ${event.title}`} width={960} height={540} fetchPriority="high" className="h-full w-full object-contain" />
