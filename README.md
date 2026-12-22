@@ -35,13 +35,21 @@ Files are stored as plain files in `files/` inside the data folder and are strea
 
 **File sharing is not for private or sensitive data.** Every file has its own download link, and anyone who
 has that link can download the file without signing in. Files are not encrypted. The page says so, and
-everyone who uploads confirms it for each file. Removing a file ends its link.
+everyone who uploads confirms it for each file.
 
 **No malware either.** Uploaders also confirm that, as far as they know, the file carries no virus or other
 malware. The app does not scan files, so the page tells everyone to download only what they trust and to
 scan it themselves.
 
-A file's description can be changed afterwards, by organizers and by the member who uploaded it (with the
+**One library for the whole installation.** Every file is stored once, however many groups use it. Next to
+Upload, **Add from library** lists what other groups already shared, so a second group adds the same game
+with one click instead of uploading it again; the upload form also warns when a file with the same name and
+size is already there. Whoever may add files in a group can see the name, size and description of every
+library file. Removing a file takes it off that group's page only; it is deleted, and its link ends, once the
+last group has removed it. The installation admin sees the whole library under Installation settings and can
+delete a file for every group.
+
+A file's description is shared by all groups that list it. It can be changed afterwards, by organizers and by the member who uploaded it (with the
 same approval setting as uploads). Its name and contents cannot; remove it and upload again instead.
 
 By default only organizers upload; on the Members page they can let members upload too, straight away or
@@ -58,10 +66,11 @@ is provided without warranty. Third-party dependencies retain their own licenses
 ## Features
 
 - **Groups**: one installation serves several separate groups, each with its own members, events, games and polls.
+- **Installation admin**: the first account sees every group under Installation settings and can join any of them as an organizer (and then shows in its member list). Group organizers have no access to Installation settings.
 - **Invitation only**: organizers invite people by email; there is no open sign-up. A new person sets up their account from the invitation; someone who already has an account signs in first and then joins.
 - **Events**: in person, online or both, with yes / maybe / no answers and an optional answer deadline.
 - **Games library**: a permanent collection per group, with install notes; events pick games from it.
-- **Files**: share game installers, patches and maps with a download link per file. Not for private or sensitive data, and no malware.
+- **Files**: share game installers, patches and maps with a download link per file; stored once and shared between groups. Not for private or sensitive data, and no malware.
 - **Polls**: pick one, pick several, or rate every choice (definitely / would join / not interested).
 - **Email**: invitations, vote requests and reminders with a personal link that signs the recipient in.
 - **Automatic reminders**: before an answer deadline, before a poll closes and before an event starts, each sent once.

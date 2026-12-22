@@ -1,4 +1,5 @@
 // Shared files: names, sizes and download ranges. Pure and covered by tests.
+import { z } from "zod";
 
 /** Largest single file an installation accepts unless MAX_UPLOAD_GB says otherwise. */
 export const DEFAULT_MAX_UPLOAD_GB = 20;
@@ -17,6 +18,10 @@ export function cleanFileName(raw: string): string {
   const name = last.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 200).trim();
   return /^\.*$/.test(name) ? "" : name;
 }
+
+/** A shared file's name and description, checked the same way at upload and again when an upload is approved. */
+export const fileName = z.string().max(1000).transform(cleanFileName).pipe(z.string().min(1));
+export const fileNote = z.string().trim().max(500);
 
 export function formatBytes(bytes: number): string {
   const units = ["bytes", "KB", "MB", "GB", "TB"];

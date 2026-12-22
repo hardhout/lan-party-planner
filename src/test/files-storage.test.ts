@@ -32,7 +32,7 @@ it("stores uploads on disk, refuses ones over the limit and clears files nothing
     const db = getDb();
     db.exec(`INSERT INTO users VALUES ('u', 'u@example.test', 'U', NULL, 1, 't');
       INSERT INTO groups (id, name, created_by, created_at) VALUES ('g', 'G', 'u', 't');`);
-    db.prepare("INSERT INTO files (id, group_id, name, size, blob, token, created_at) VALUES ('f', 'g', 'a.zip', 11, ?, 'tok', 't')").run(kept.blob);
+    db.prepare("INSERT INTO files (id, name, size, blob, token, created_at) VALUES ('f', 'a.zip', 11, ?, 'tok', 't')").run(kept.blob);
     const waiting = await files.receiveUpload(stream(["waiting"]), 100);
     db.prepare("INSERT INTO proposals (id, group_id, user_id, area, payload, created_at) VALUES ('p', 'g', 'u', 'files', ?, 't')").run(JSON.stringify({ blob: waiting.blob }));
     const orphan = await files.receiveUpload(stream(["orphan"]), 100);

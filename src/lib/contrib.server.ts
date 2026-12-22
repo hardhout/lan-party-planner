@@ -6,8 +6,9 @@ import { all, now, one, run, uid } from "./db.server";
 import { baseUrl, newToken, requireMember, type Role, type User } from "./auth.server";
 import { sendMail } from "./mail.server";
 import { announcePoll, notifyProposal } from "./notify.server";
-import { formatBytes } from "./file-fields";
-import { blobExists, isBlob, proposalBlob, removeBlob } from "./files.server";
+import { fileName, fileNote, formatBytes } from "./file-fields";
+import { isBlob, proposalBlob, removeBlob } from "./files.server";
+import { addFile, groupFile, linkFile, setFileNote } from "./library.server";
 import { buyDownloadLink } from "./game-fields";
 import { SERVER_REACH, SERVER_STATUSES, serverAddress, statusLabel } from "./server-fields";
 import { asMode, contribution, type Area, type Outcome, type Permissions } from "./permissions";
@@ -35,11 +36,14 @@ export const pollInput = z.object({
 export const inviteInput = z.object({ groupId: id, email: z.string().trim().toLowerCase().email().max(200) });
 /** A file that is already on disk under `blob`; the upload route writes it there before anything is saved here. */
 export const fileInput = z.object({
-  groupId: id, name: z.string().trim().min(1).max(200), note: text(500),
+  groupId: id, name: fileName, note: fileNote,
   size: z.number().int().min(1), blob: z.string().refine(isBlob),
 });
 /** A new description for a file that is already shared. Its name and its contents never change. */
-export const fileNoteInput = z.object({ groupId: id, id, note: text(500) });
+export const fileNoteInput = z.object({ groupId: id, id, note: fileNote });
+/** A file that is already in the installation's library, to be listed in one more group. */
+export const fileLinkInput = z.object({ groupId: id, fileId: id });
+export type FileLinkInput = z.infer<typeof fileLinkInput>;
 export type FileInput = z.infer<typeof fileInput>;
 export type FileNoteInput = z.infer<typeof fileNoteInput>;
 export type GameInput = z.infer<typeof gameInput>;
@@ -177,24 +181,12 @@ export async function applyInvite(data: InviteInput, inviter: Actor): Promise<{ 
   return { link, emailed: status === "sent" };
 }
 
-export function applyFile(data: FileInput, userId: string): string {
-  if (!blobExists(data.blob)) throw new Error("That file is no longer stored here. Ask for it to be uploaded again.");
-  const fid = uid();
-  run(
-    "INSERT INTO files (id, group_id, name, note, size, blob, token, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    fid, data.groupId, data.name, data.note, data.size, data.blob, newToken(), userId, now(),
-  );
-  return fid;
-}
+export const applyFile = (data: FileInput, userId: string): string => addFile(data, userId);
+export const applyFileLink = (data: FileLinkInput, userId: string): string => linkFile(data.groupId, data.fileId, userId);
+export const applyFileNote = (data: FileNoteInput): string => setFileNote(data.groupId, data.id, data.note);
 
-export const fileOwner = (groupId: string, fileId: string): string | null =>
-  one<{ created_by: string | null }>("SELECT created_by FROM files WHERE id = ? AND group_id = ?", fileId, groupId)?.created_by ?? null;
-
-export function applyFileNote(data: FileNoteInput): string {
-  if (!one("SELECT 1 FROM files WHERE id = ? AND group_id = ?", data.id, data.groupId)) throw new Error("That file no longer exists.");
-  run("UPDATE files SET note = ? WHERE id = ? AND group_id = ?", data.note, data.id, data.groupId);
-  return data.id;
-}
+/** Who uploaded a file this group lists; only they, and organizers, may change its description. */
+export const fileOwner = (groupId: string, fileId: string): string | null => groupFile(groupId, fileId)?.created_by ?? null;
 
 /** Keeps what a member sent until an organizer approves or declines it, and tells the organizers. */
 export async function propose(groupId: string, user: Actor, area: Area, targetId: string | null, payload: unknown, title: string) {
@@ -229,6 +221,7 @@ export async function applyProposal(p: ProposalRow): Promise<void> {
   else if (p.area === "servers") applyServer({ ...serverInput.parse(raw), hidden: false }, proposer.id);
   else if (p.area === "polls") await applyPoll(pollInput.parse(raw), proposer.id);
   else if (p.area === "files" && p.target_id) applyFileNote(fileNoteInput.parse({ ...raw, id: p.target_id }));
+  else if (p.area === "files" && "fileId" in raw) applyFileLink(fileLinkInput.parse(raw), proposer.id);
   else if (p.area === "files") applyFile(fileInput.parse(raw), proposer.id);
   else await applyInvite(inviteInput.parse(raw), proposer);
 }
@@ -285,9 +278,15 @@ export function describeProposal(p: ProposalRow): { title: string; details: [str
   }
   if (p.area === "files" && p.target_id) {
     const n = fileNoteInput.safeParse({ ...raw, id: p.target_id });
-    const name = one<{ name: string }>("SELECT name FROM files WHERE id = ? AND group_id = ?", p.target_id, p.group_id)?.name;
+    const name = groupFile(p.group_id, p.target_id)?.name;
     if (!n.success) return { title: "Unreadable suggestion", details: [] };
     return { title: name ?? "A file that was removed", details: [["New description", n.data.note || "(no description)"]] };
+  }
+  if (p.area === "files" && "fileId" in raw) {
+    const l = fileLinkInput.safeParse(raw);
+    const f = l.success ? one<{ name: string; size: number; note: string }>("SELECT name, size, note FROM files WHERE id = ?", l.data.fileId) : undefined;
+    if (!f) return { title: "A file that is no longer in the library", details: [] };
+    return { title: f.name, details: rows([["From", "The file library of this installation"], ["Size", formatBytes(f.size)], ["Description", f.note]]) };
   }
   if (p.area === "files") {
     const f = fileInput.safeParse(raw);

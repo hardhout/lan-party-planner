@@ -121,10 +121,15 @@ CREATE TABLE IF NOT EXISTS proposals (
   created_at TEXT NOT NULL, decided_at TEXT
 );
 CREATE TABLE IF NOT EXISTS files (
-  id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
-  name TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL,
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL,
   blob TEXT NOT NULL UNIQUE, token TEXT NOT NULL UNIQUE, downloads INTEGER NOT NULL DEFAULT 0,
   created_by TEXT REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS group_files (
+  group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  added_by TEXT REFERENCES users(id) ON DELETE SET NULL, added_at TEXT NOT NULL,
+  PRIMARY KEY (group_id, file_id)
 );
 `;
 
@@ -146,6 +151,7 @@ export function getDb(): DatabaseSync {
   const gameColumns = new Set((conn.prepare("PRAGMA table_info(games)").all() as { name: string }[]).map((c) => c.name));
   const serverColumns = new Set((conn.prepare("PRAGMA table_info(servers)").all() as { name: string }[]).map((c) => c.name));
   const groupColumns = new Set((conn.prepare("PRAGMA table_info(groups)").all() as { name: string }[]).map((c) => c.name));
+  const fileColumns = new Set((conn.prepare("PRAGMA table_info(files)").all() as { name: string }[]).map((c) => c.name));
   conn.exec("BEGIN");
   try {
     // What members may add themselves: 'off' (organizers only), 'review' (after approval) or 'open'.
@@ -166,6 +172,23 @@ export function getDb(): DatabaseSync {
     if (!serverColumns.has("players")) conn.exec("ALTER TABLE servers ADD COLUMN players TEXT NOT NULL DEFAULT ''");
     if (!serverColumns.has("hidden")) conn.exec("ALTER TABLE servers ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0");
     conn.exec("CREATE UNIQUE INDEX IF NOT EXISTS servers_host_external ON servers (host_id, external_id) WHERE host_id IS NOT NULL");
+    // Files used to belong to one group. They now sit in one library for the whole installation and
+    // groups list them through group_files; every existing file stays listed in the group it was in.
+    if (fileColumns.has("group_id")) {
+      conn.exec(`
+        CREATE TEMP TABLE file_links AS SELECT group_id, id, created_by, created_at FROM files;
+        CREATE TABLE files_library (
+          id TEXT PRIMARY KEY, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL,
+          blob TEXT NOT NULL UNIQUE, token TEXT NOT NULL UNIQUE, downloads INTEGER NOT NULL DEFAULT 0,
+          created_by TEXT REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL
+        );
+        INSERT INTO files_library SELECT id, name, note, size, blob, token, downloads, created_by, created_at FROM files;
+        DROP TABLE files;
+        ALTER TABLE files_library RENAME TO files;
+        INSERT OR IGNORE INTO group_files (group_id, file_id, added_by, added_at) SELECT group_id, id, created_by, created_at FROM file_links;
+        DROP TABLE file_links;
+      `);
+    }
     conn.exec("COMMIT");
   } catch (error) {
     conn.exec("ROLLBACK");

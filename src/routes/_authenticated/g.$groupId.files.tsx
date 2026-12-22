@@ -1,8 +1,8 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, Link2, Pencil, ShieldAlert, Trash2, Upload } from "lucide-react";
+import { Download, Library, Link2, Pencil, Plus, ShieldAlert, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, Field, When } from "@/components/app/bits";
 import { Proposals, SENT_FOR_APPROVAL } from "@/components/app/proposals";
@@ -15,10 +15,11 @@ import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/use-action";
 import { cleanFileName, formatBytes } from "@/lib/file-fields";
-import { deleteFile, saveFileNote, type SharedFile } from "@/lib/files.functions";
+import { addFromLibrary, removeFile, saveFileNote, type SharedFile } from "@/lib/files.functions";
+import type { LibraryFile } from "@/lib/library.server";
 import { pageHead } from "@/lib/head";
 import { canRemove, contribution } from "@/lib/permissions";
-import { filesQuery, groupQuery } from "@/lib/queries";
+import { filesQuery, groupQuery, libraryQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/_authenticated/g/$groupId/files")({
   loader: ({ context, params }) => context.queryClient.ensureQueryData(filesQuery(params.groupId)),
@@ -35,8 +36,12 @@ function Files() {
   const { user } = Route.useRouteContext();
   const mode = group.permissions.files;
   const outcome = contribution(group.role, mode, user.id);
-  const callDelete = useServerFn(deleteFile);
-  const remove = useAction((id: string) => callDelete({ data: { groupId, id } }), { success: "File removed." });
+  // What other groups on this installation already shared, so nobody uploads the same file twice.
+  const library = useQuery({ ...libraryQuery(groupId), enabled: outcome !== "refuse" }).data ?? [];
+  const callRemove = useServerFn(removeFile);
+  const remove = useAction((id: string) => callRemove({ data: { groupId, id } }), {
+    success: (r) => (r.deleted ? "File removed and deleted." : "File removed from this group."),
+  });
 
   const copy = async (token: string) => {
     try {
@@ -67,7 +72,9 @@ function Files() {
         </div>
       </div>
 
-      {outcome !== "refuse" ? <UploadForm groupId={groupId} maxBytes={data.maxBytes} needsApproval={outcome === "propose"} /> : null}
+      {outcome !== "refuse" ? (
+        <UploadForm groupId={groupId} maxBytes={data.maxBytes} needsApproval={outcome === "propose"} library={library} listed={data.items} />
+      ) : null}
 
       <div className="mt-6">
         <Proposals groupId={groupId} area="files" />
@@ -82,7 +89,8 @@ function Files() {
                 <div className="min-w-0">
                   <h3 className="truncate text-lg font-semibold" title={f.name}>{f.name}</h3>
                   <p className="label-mono mt-1">
-                    {formatBytes(f.size)} · {f.by ? `${f.by} · ` : ""}<When iso={f.created_at} dateOnly /> · {f.downloads} {f.downloads === 1 ? "download" : "downloads"}
+                    {formatBytes(f.size)} · {f.by ? `${f.by} · ` : ""}<When iso={f.added_at} dateOnly /> · {f.downloads} {f.downloads === 1 ? "download" : "downloads"}
+                    {f.groups > 1 ? ` · shared with ${f.groups - 1} other ${f.groups === 2 ? "group" : "groups"}` : ""}
                   </p>
                   {f.note ? <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">{f.note}</p> : null}
                 </div>
@@ -99,11 +107,14 @@ function Files() {
                       trigger={<Button variant="ghost" size="icon" aria-label={`Edit description of ${f.name}`}><Pencil className="h-4 w-4" /></Button>}
                     />
                   ) : null}
-                  {canRemove(group.role, mode, user.id, f.created_by) ? (
+                  {canRemove(group.role, mode, user.id, f.added_by) ? (
                     <Button
                       variant="ghost" size="icon" aria-label={`Remove ${f.name}`}
                       onClick={() => {
-                        if (window.confirm(`Remove ${f.name}? Its download link stops working.`)) remove.mutate(f.id);
+                        const ask = f.groups > 1
+                          ? `Remove ${f.name} from this group? Other groups keep it, and its download link keeps working.`
+                          : `Remove ${f.name}? No other group uses it, so it is deleted and its download link stops working.`;
+                        if (window.confirm(ask)) remove.mutate(f.id);
                       }}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -161,7 +172,59 @@ function NoteDialog({ groupId, file, trigger }: { groupId: string; file: SharedF
   );
 }
 
-function UploadForm({ groupId, maxBytes, needsApproval }: { groupId: string; maxBytes: number; needsApproval: boolean }) {
+/** Picks a file another group already shared and lists it here too; nothing is uploaded or stored twice. */
+function LibraryDialog({ groupId, library, needsApproval }: { groupId: string; library: LibraryFile[]; needsApproval: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const callAdd = useServerFn(addFromLibrary);
+  const add = useAction((fileId: string) => callAdd({ data: { groupId, fileId } }), {
+    success: (r) => (r.pending ? SENT_FOR_APPROVAL : "File added to this group."),
+  });
+  const words = search.trim().toLowerCase();
+  const shown = words ? library.filter((f) => `${f.name} ${f.note}`.toLowerCase().includes(words)) : library;
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" size="sm"><Library className="h-4 w-4" aria-hidden /> Add from library</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add from the file library</DialogTitle>
+          <DialogDescription>
+            Files other groups on this installation already shared. Adding one lists it here too, without storing it a second time.
+            {needsApproval ? " An organizer approves it before the group sees it." : ""}
+          </DialogDescription>
+        </DialogHeader>
+        {library.length === 0 ? (
+          <p className="text-sm text-muted-foreground">There is nothing in the library that this group does not already have.</p>
+        ) : (
+          <>
+            <Input type="search" aria-label="Search the library" placeholder="Search by name or description" value={search} onChange={(e) => setSearch(e.target.value)} />
+            {shown.length === 0 ? <p className="text-sm text-muted-foreground">No file matches that search.</p> : null}
+            <ul className="grid max-h-[50vh] gap-2 overflow-y-auto">
+              {shown.map((f) => (
+                <li key={f.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-border p-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium" title={f.name}>{f.name}</p>
+                    <p className="label-mono mt-0.5">{formatBytes(f.size)}</p>
+                    {f.note ? <p className="mt-1 line-clamp-2 break-words text-sm text-muted-foreground">{f.note}</p> : null}
+                  </div>
+                  <Button size="sm" disabled={add.isPending} onClick={() => add.mutate(f.id)}>
+                    <Plus className="h-4 w-4" aria-hidden /> Add<span className="sr-only"> {f.name}</span>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function UploadForm({ groupId, maxBytes, needsApproval, library, listed }: {
+  groupId: string; maxBytes: number; needsApproval: boolean; library: LibraryFile[]; listed: SharedFile[];
+}) {
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [note, setNote] = useState("");
@@ -171,6 +234,9 @@ function UploadForm({ groupId, maxBytes, needsApproval }: { groupId: string; max
   const request = useRef<XMLHttpRequest | null>(null);
   const tooBig = file !== null && file.size > maxBytes;
   const busy = progress !== null;
+  // Same name and size as a file that is already stored: very likely the same file.
+  const same = (f: { name: string; size: number }) => file !== null && f.size === file.size && f.name === cleanFileName(file.name);
+  const twin = listed.some(same) ? "here" : library.some(same) ? "library" : null;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -210,10 +276,24 @@ function UploadForm({ groupId, maxBytes, needsApproval }: { groupId: string; max
 
   return (
     <form onSubmit={submit} className="mt-4 grid gap-4 rounded-lg border border-border bg-card p-4">
-      <h3 className="text-lg font-semibold">Share a file</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-lg font-semibold">Share a file</h3>
+        <LibraryDialog groupId={groupId} library={library} needsApproval={needsApproval} />
+      </div>
+      <p className="-mt-2 text-sm text-muted-foreground">
+        Every file is stored once for the whole installation. People who may add files in other groups here can see its
+        name and description and add it to their group, so check the library before you upload.
+      </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="File" hint={`Up to ${formatBytes(maxBytes)} per file.`}>
           <Input ref={input} type="file" name="file" required disabled={busy} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          {twin ? (
+            <span className="text-xs font-normal text-warn" role="status">
+              {twin === "here"
+                ? "This group already has a file with this name and size."
+                : "A file with this name and size is already in the library. Use Add from library instead of uploading it again."}
+            </span>
+          ) : null}
           {tooBig ? <span className="text-xs font-normal text-destructive">This file is larger than the {formatBytes(maxBytes)} this installation accepts.</span> : null}
         </Field>
         <Field label="Description (optional)" hint="For example the version, or what it is for.">

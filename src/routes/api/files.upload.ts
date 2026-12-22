@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { applyFile, contributor, propose } from "@/lib/contrib.server";
-import { cleanFileName, formatBytes } from "@/lib/file-fields";
+import { fileName, fileNote, formatBytes } from "@/lib/file-fields";
 import { maxUploadBytes, receiveUpload, removeBlob, TooLarge } from "@/lib/files.server";
 
 const input = z.object({
   groupId: z.string().min(1).max(64),
-  name: z.string().max(1000).transform(cleanFileName).pipe(z.string().min(1)),
-  note: z.string().trim().max(500),
+  name: fileName,
+  note: fileNote,
 });
 const reply = (status: number, body: { pending: boolean } | { error: string }) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });

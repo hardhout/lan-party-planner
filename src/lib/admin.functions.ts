@@ -1,19 +1,49 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { getSetting, setSetting } from "./db.server";
+import { all, getSetting, setSetting } from "./db.server";
 import { baseUrl, requireAdmin } from "./auth.server";
+import { allGroups, joinAsOrganizer } from "./groups.server";
+import { destroyFile } from "./library.server";
 import { recentOutbox, sendMail, smtpConfig, type SmtpConfig } from "./mail.server";
 
+const id = z.string().min(1).max(64);
+
 export const getAdmin = createServerFn({ method: "GET" }).handler(async () => {
-  requireAdmin();
+  const admin = requireAdmin();
   const c = smtpConfig();
   return {
     smtp: c ? { host: c.host, port: c.port, secure: c.secure, user: c.user, from: c.from, hasPassword: !!c.pass } : null,
     savedBaseUrl: getSetting("base_url") ?? "",
     effectiveBaseUrl: baseUrl(),
     outbox: recentOutbox(),
+    groups: allGroups(admin.id),
+    // The whole file library, with the groups that list each file.
+    files: all<{ id: string; name: string; size: number; downloads: number; created_at: string; by: string | null; groups: string | null }>(
+      `SELECT f.id, f.name, f.size, f.downloads, f.created_at, u.name AS by,
+         (SELECT group_concat(name, ', ') FROM (SELECT g.name FROM group_files gf JOIN groups g ON g.id = gf.group_id
+           WHERE gf.file_id = f.id ORDER BY g.name COLLATE NOCASE)) AS groups
+       FROM files f LEFT JOIN users u ON u.id = f.created_by ORDER BY f.name COLLATE NOCASE`,
+    ),
   };
 });
+
+/** The installation admin can step into any group as an organizer; they then show in its member list. */
+export const joinGroupAsAdmin = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ groupId: id }).parse(d))
+  .handler(async ({ data }) => {
+    const admin = requireAdmin();
+    joinAsOrganizer(data.groupId, admin.id);
+    return { ok: true };
+  });
+
+/** Deletes a file from the library for every group; its download link stops working. */
+export const deleteLibraryFile = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ id }).parse(d))
+  .handler(async ({ data }) => {
+    requireAdmin();
+    destroyFile(data.id);
+    return { ok: true };
+  });
 
 export const saveSettings = createServerFn({ method: "POST" })
   .inputValidator((d) =>

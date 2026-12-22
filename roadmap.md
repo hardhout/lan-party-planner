@@ -22,3 +22,12 @@ not for sensitive files is shown on the page, in the upload step and next to the
 
 Later (not started): more server panels (WISP, PufferPanel), automatic NetBird enrolment, event feedback and history,
 date-availability polls linked to an event, duplicating a past event.
+
+File library (done): files are stored once for the whole installation; groups add existing files from the library
+instead of uploading again; a file is deleted when its last group removes it or the admin deletes it.
+
+Admin groups overview (done): Installation settings lists every group; the admin joins any as a visible organizer.
+
+Shared games library (requested, not started): Games should work like Files, one library for the whole installation that
+groups add from, but for custom games only (not the ones filled in from Steam); the server admin can edit the details of
+custom games.
