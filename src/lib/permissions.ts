@@ -14,7 +14,7 @@ export const areaHint: Record<Area, string> = {
   polls: "Start a poll for the group.",
   games: "Add games to the library.",
   servers: "Add their own game servers by address.",
-  files: "Upload files for the group. Anyone with a file's link can download it, so not for anything private or sensitive.",
+  files: "Upload files for the group. Anyone with a file's link can download it, so nothing private or sensitive, and nothing carrying viruses or other malware.",
   invites: "Invite new people by email.",
 };
 export const modeLabel: Record<Mode, string> = {

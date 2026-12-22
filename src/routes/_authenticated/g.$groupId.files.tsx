@@ -1,19 +1,21 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, Link2, ShieldAlert, Trash2, Upload } from "lucide-react";
+import { Download, Link2, Pencil, ShieldAlert, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, Field, When } from "@/components/app/bits";
 import { Proposals, SENT_FOR_APPROVAL } from "@/components/app/proposals";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
+import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/use-action";
 import { cleanFileName, formatBytes } from "@/lib/file-fields";
-import { deleteFile } from "@/lib/files.functions";
+import { deleteFile, saveFileNote, type SharedFile } from "@/lib/files.functions";
 import { pageHead } from "@/lib/head";
 import { canRemove, contribution } from "@/lib/permissions";
 import { filesQuery, groupQuery } from "@/lib/queries";
@@ -51,11 +53,16 @@ function Files() {
       <div role="note" className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-lg border border-warn/60 bg-warn/10 p-4">
         <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-warn" aria-hidden />
         <div className="min-w-0 text-sm">
-          <p className="font-semibold text-warn">Not for private or sensitive files</p>
+          <p className="font-semibold text-warn">No private or sensitive files, and no malware</p>
           <p className="mt-1">
             Anyone who has a file's download link can download it without signing in, and links can be passed on.
             Files are stored as they are, without encryption. Share only things like game installers, patches, maps
             and mods. Never upload documents, photos, passwords, licence keys or anything personal or confidential.
+          </p>
+          <p className="mt-2">
+            Never upload anything that carries a virus, trojan, keylogger or other malware, and check a file before
+            you share it. Files here are not scanned: download only what you trust, and scan it yourself before you
+            open it.
           </p>
         </div>
       </div>
@@ -86,6 +93,12 @@ function Files() {
                   <Button size="sm" variant="outline" onClick={() => void copy(f.token)}>
                     <Link2 className="h-4 w-4" aria-hidden /> Copy link<span className="sr-only"> to {f.name}</span>
                   </Button>
+                  {contribution(group.role, mode, user.id, f.created_by) !== "refuse" ? (
+                    <NoteDialog
+                      groupId={groupId} file={f}
+                      trigger={<Button variant="ghost" size="icon" aria-label={`Edit description of ${f.name}`}><Pencil className="h-4 w-4" /></Button>}
+                    />
+                  ) : null}
                   {canRemove(group.role, mode, user.id, f.created_by) ? (
                     <Button
                       variant="ghost" size="icon" aria-label={`Remove ${f.name}`}
@@ -103,6 +116,48 @@ function Files() {
         )}
       </div>
     </section>
+  );
+}
+
+function NoteDialog({ groupId, file, trigger }: { groupId: string; file: SharedFile; trigger: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState(file.note);
+  const callSave = useServerFn(saveFileNote);
+  const save = useAction((value: string) => callSave({ data: { groupId, id: file.id, note: value } }), {
+    success: (r) => (r.pending ? SENT_FOR_APPROVAL : "Description saved."),
+    onDone: () => setOpen(false),
+  });
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setNote(file.note);
+        setOpen(next);
+      }}
+    >
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit description</DialogTitle>
+          <DialogDescription className="break-words">{file.name}. The file and its name stay as they are.</DialogDescription>
+        </DialogHeader>
+        <form
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate(note);
+          }}
+        >
+          <Field label="Description (optional)" hint="For example the version, or what it is for.">
+            <Textarea name="note" rows={4} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save"}</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -161,14 +216,14 @@ function UploadForm({ groupId, maxBytes, needsApproval }: { groupId: string; max
           <Input ref={input} type="file" name="file" required disabled={busy} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           {tooBig ? <span className="text-xs font-normal text-destructive">This file is larger than the {formatBytes(maxBytes)} this installation accepts.</span> : null}
         </Field>
-        <Field label="Note (optional)" hint="For example the version, or what it is for.">
+        <Field label="Description (optional)" hint="For example the version, or what it is for.">
           <Input name="note" maxLength={500} disabled={busy} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
       <div className="flex items-start gap-2.5">
         <Checkbox id="not-sensitive" className="mt-0.5" disabled={busy} checked={confirmed} onCheckedChange={(v) => setConfirmed(v === true)} />
         <Label htmlFor="not-sensitive" className="font-normal leading-snug">
-          This file contains nothing private or sensitive. I understand that anyone with its link can download it.
+          This file contains nothing private or sensitive and, as far as I know, no virus or other malware. I understand that anyone with its link can download it.
         </Label>
       </div>
       {busy ? (

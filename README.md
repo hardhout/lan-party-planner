@@ -24,6 +24,13 @@ Files are stored as plain files in `files/` inside the data folder and are strea
 has that link can download the file without signing in. Files are not encrypted. The page says so, and
 everyone who uploads confirms it for each file. Removing a file ends its link.
 
+**No malware either.** Uploaders also confirm that, as far as they know, the file carries no virus or other
+malware. The app does not scan files, so the page tells everyone to download only what they trust and to
+scan it themselves.
+
+A file's description can be changed afterwards, by organizers and by the member who uploaded it (with the
+same approval setting as uploads). Its name and contents cannot; remove it and upload again instead.
+
 By default only organizers upload; on the Members page they can let members upload too, straight away or
 after approval. One file can be up to 20 GB; set `MAX_UPLOAD_GB` to change that. If the app sits behind a
 reverse proxy, raise the proxy's own upload limit too (for nginx: `client_max_body_size`).
@@ -41,7 +48,7 @@ is provided without warranty. Third-party dependencies retain their own licenses
 - **Invitation only**: organizers invite people by email; there is no open sign-up. A new person sets up their account from the invitation; someone who already has an account signs in first and then joins.
 - **Events**: in person, online or both, with yes / maybe / no answers and an optional answer deadline.
 - **Games library**: a permanent collection per group, with install notes; events pick games from it.
-- **Files**: share game installers, patches and maps with a download link per file. Not for private or sensitive data.
+- **Files**: share game installers, patches and maps with a download link per file. Not for private or sensitive data, and no malware.
 - **Polls**: pick one, pick several, or rate every choice (definitely / would join / not interested).
 - **Email**: invitations, vote requests and reminders with a personal link that signs the recipient in.
 - **Automatic reminders**: before an answer deadline, before a poll closes and before an event starts, each sent once.

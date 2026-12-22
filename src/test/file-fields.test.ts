@@ -10,6 +10,14 @@ describe("shared files", () => {
     expect(contribution("member", "review", "m")).toBe("propose");
     expect(contribution("member", "open", "m")).toBe("apply");
   });
+  it("lets organizers change any description and members only their own, with the group's approval setting", () => {
+    expect(contribution("organizer", "off", "o", "m")).toBe("apply");
+    expect(contribution("member", "open", "m", "m")).toBe("apply");
+    expect(contribution("member", "review", "m", "m")).toBe("propose");
+    expect(contribution("member", "open", "m", "someone-else")).toBe("refuse");
+    expect(contribution("member", "open", "m", null)).toBe("refuse");
+    expect(contribution("member", "off", "m", "m")).toBe("refuse");
+  });
   it("accepts 20 GB per file unless the installation sets its own limit", () => {
     expect(DEFAULT_MAX_UPLOAD_GB).toBe(20);
     expect(uploadLimitBytes(undefined)).toBe(20 * GB);

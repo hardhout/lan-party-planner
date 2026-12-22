@@ -38,7 +38,10 @@ export const fileInput = z.object({
   groupId: id, name: z.string().trim().min(1).max(200), note: text(500),
   size: z.number().int().min(1), blob: z.string().refine(isBlob),
 });
+/** A new description for a file that is already shared. Its name and its contents never change. */
+export const fileNoteInput = z.object({ groupId: id, id, note: text(500) });
 export type FileInput = z.infer<typeof fileInput>;
+export type FileNoteInput = z.infer<typeof fileNoteInput>;
 export type GameInput = z.infer<typeof gameInput>;
 export type ServerInput = z.infer<typeof serverInput>;
 export type PollInput = z.infer<typeof pollInput>;
@@ -184,6 +187,15 @@ export function applyFile(data: FileInput, userId: string): string {
   return fid;
 }
 
+export const fileOwner = (groupId: string, fileId: string): string | null =>
+  one<{ created_by: string | null }>("SELECT created_by FROM files WHERE id = ? AND group_id = ?", fileId, groupId)?.created_by ?? null;
+
+export function applyFileNote(data: FileNoteInput): string {
+  if (!one("SELECT 1 FROM files WHERE id = ? AND group_id = ?", data.id, data.groupId)) throw new Error("That file no longer exists.");
+  run("UPDATE files SET note = ? WHERE id = ? AND group_id = ?", data.note, data.id, data.groupId);
+  return data.id;
+}
+
 /** Keeps what a member sent until an organizer approves or declines it, and tells the organizers. */
 export async function propose(groupId: string, user: Actor, area: Area, targetId: string | null, payload: unknown, title: string) {
   // A newer change to the same thing replaces the one still waiting.
@@ -216,6 +228,7 @@ export async function applyProposal(p: ProposalRow): Promise<void> {
   if (p.area === "games") applyGame(gameInput.parse(raw), proposer.id);
   else if (p.area === "servers") applyServer({ ...serverInput.parse(raw), hidden: false }, proposer.id);
   else if (p.area === "polls") await applyPoll(pollInput.parse(raw), proposer.id);
+  else if (p.area === "files" && p.target_id) applyFileNote(fileNoteInput.parse({ ...raw, id: p.target_id }));
   else if (p.area === "files") applyFile(fileInput.parse(raw), proposer.id);
   else await applyInvite(inviteInput.parse(raw), proposer);
 }
@@ -270,10 +283,16 @@ export function describeProposal(p: ProposalRow): { title: string; details: [str
       ]),
     };
   }
+  if (p.area === "files" && p.target_id) {
+    const n = fileNoteInput.safeParse({ ...raw, id: p.target_id });
+    const name = one<{ name: string }>("SELECT name FROM files WHERE id = ? AND group_id = ?", p.target_id, p.group_id)?.name;
+    if (!n.success) return { title: "Unreadable suggestion", details: [] };
+    return { title: name ?? "A file that was removed", details: [["New description", n.data.note || "(no description)"]] };
+  }
   if (p.area === "files") {
     const f = fileInput.safeParse(raw);
     if (!f.success) return { title: "Unreadable suggestion", details: [] };
-    return { title: f.data.name, details: rows([["Size", formatBytes(f.data.size)], ["Note", f.data.note]]) };
+    return { title: f.data.name, details: rows([["Size", formatBytes(f.data.size)], ["Description", f.data.note]]) };
   }
   const i = inviteInput.safeParse(raw);
   return { title: i.success ? i.data.email : "Unreadable suggestion", details: [] };
