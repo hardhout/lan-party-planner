@@ -3,6 +3,7 @@ import { all, now, one, run } from "./db.server";
 import { personalLink } from "./auth.server";
 import { sendMail } from "./mail.server";
 import { nonResponders } from "./rules";
+import type { Area } from "./permissions";
 
 type Person = { id: string; email: string; name: string };
 type EventRow = {
@@ -115,6 +116,32 @@ function unsent(kind: string, refId: string, people: Person[]): Person[] {
 }
 
 /** Automatic reminders, each sent at most once per person. */
+const areaPath: Record<Area, string> = { polls: "polls", games: "games", servers: "servers", invites: "members" };
+const areaNoun: Record<Area, string> = { polls: "a poll", games: "a game", servers: "a server", invites: "an invitation" };
+
+/** Tells the organizers that something a member added is waiting for their approval. */
+export async function notifyProposal(groupId: string, proposer: { id: string; name: string }, area: Area, title: string) {
+  const organizers = all<Person>(
+    "SELECT u.id, u.email, u.name FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.role = 'organizer' AND u.id <> ?",
+    groupId, proposer.id,
+  );
+  const group = groupName(groupId);
+  return sendAll(organizers, (p) => ({
+    subject: `${group}: ${proposer.name} suggested ${areaNoun[area]}`,
+    text: `Hi ${p.name},\n\n${proposer.name} suggested ${areaNoun[area]}: ${title}\n\nIt stays hidden from the group until an organizer approves it:\n${personalLink(p.id, `/g/${groupId}/${areaPath[area]}`)}`,
+  }));
+}
+
+export async function notifyProposalDecided(groupId: string, userId: string, area: Area, title: string, approved: boolean, reply: string) {
+  const person = one<Person>("SELECT id, email, name FROM users WHERE id = ?", userId);
+  if (!person) return { recipients: 0, sent: 0 };
+  const group = groupName(groupId);
+  return sendAll([person], (p) => ({
+    subject: `${group}: your suggestion was ${approved ? "approved" : "declined"}`,
+    text: `Hi ${p.name},\n\nAn organizer ${approved ? "approved" : "declined"} what you suggested (${areaNoun[area]}): ${title}${reply ? `\n\nTheir message: ${reply}` : ""}\n\nOpen the group:\n${personalLink(p.id, `/g/${groupId}/${areaPath[area]}`)}`,
+  }));
+}
+
 export async function runAutomation() {
   const t = now();
   const soon = (hours: number) => new Date(Date.now() + hours * 36e5).toISOString();

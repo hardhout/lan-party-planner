@@ -77,11 +77,14 @@ function PollPage() {
           </p>
           <h2 className="mt-1 text-3xl font-semibold">{poll.question}</h2>
         </div>
-        {organizer ? (
+        {organizer || data.canDelete ? (
           <div className="flex flex-wrap gap-2">
+            {organizer ? (
             <Button variant="outline" size="sm" disabled={remind.isPending || data.closed || data.waitingFor.length === 0} onClick={() => remind.mutate(undefined)}>
               <Mail className="h-4 w-4" aria-hidden /> Remind people who haven't voted
             </Button>
+            ) : null}
+            {data.canDelete ? (
             <Button
               variant="outline"
               size="sm"
@@ -91,6 +94,7 @@ function PollPage() {
             >
               <Trash2 className="h-4 w-4" aria-hidden /> Delete
             </Button>
+            ) : null}
           </div>
         ) : null}
       </div>

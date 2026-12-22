@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, Field } from "@/components/app/bits";
+import { Proposals, SENT_FOR_APPROVAL } from "@/components/app/proposals";
 import { SuggestInput } from "@/components/app/suggest-input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import { GENRES, MULTIPLAYER_TYPES, PLATFORMS } from "@/lib/game-lookup";
 import { buyDownloadLink } from "@/lib/game-fields";
 import { deleteGame, getGameInfo, saveGame, searchGameInfo, type Game } from "@/lib/games.functions";
 import { pageHead } from "@/lib/head";
+import { canRemove, contribution } from "@/lib/permissions";
 import { gamesQuery, groupQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/_authenticated/g/$groupId/games")({
@@ -31,7 +33,9 @@ function Games() {
   const { groupId } = Route.useParams();
   const { data: games } = useSuspenseQuery(gamesQuery(groupId));
   const { data: group } = useSuspenseQuery(groupQuery(groupId));
-  const organizer = group.role === "organizer";
+  const { user } = Route.useRouteContext();
+  const mode = group.permissions.games;
+  const canAdd = contribution(group.role, mode, user.id) !== "refuse";
   const callDelete = useServerFn(deleteGame);
   const remove = useAction((id: string) => callDelete({ data: { groupId, id } }), { success: "Game removed." });
 
@@ -39,12 +43,13 @@ function Games() {
     <section>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">Games library</h2>
-        {organizer ? <GameDialog groupId={groupId} trigger={<Button><Plus className="h-4 w-4" aria-hidden /> Add game</Button>} /> : null}
+        {canAdd ? <GameDialog groupId={groupId} trigger={<Button><Plus className="h-4 w-4" aria-hidden /> Add game</Button>} /> : null}
       </div>
       <div className="mt-4">
+        <Proposals groupId={groupId} area="games" />
         {games.length === 0 ? (
           <Empty title="No games yet">
-            {organizer ? "Add the games your group plays. Events and polls pick from this library." : "Your organizer hasn't added any games yet."}
+            {canAdd ? "Add the games your group plays. Events and polls pick from this library." : "Your organizer hasn't added any games yet."}
           </Empty>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
@@ -57,9 +62,11 @@ function Games() {
                       {[g.genre, g.release_year, players(g), g.multiplayer_type, g.platform].filter(Boolean).join(" · ") || "No details"}
                     </p>
                   </div>
-                  {organizer ? (
-                    <div className="flex shrink-0 gap-1">
+                  <div className="flex shrink-0 gap-1">
+                    {contribution(group.role, mode, user.id, g.created_by) !== "refuse" ? (
                       <GameDialog groupId={groupId} game={g} trigger={<Button variant="ghost" size="icon" aria-label={`Edit ${g.name}`}><Pencil className="h-4 w-4" /></Button>} />
+                    ) : null}
+                    {canRemove(group.role, mode, user.id, g.created_by) ? (
                       <Button
                         variant="ghost"
                         size="icon"
@@ -70,8 +77,8 @@ function Games() {
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
-                    </div>
-                  ) : null}
+                    ) : null}
+                  </div>
                 </div>
                 {g.needs_network ? <Badge variant="outline" className="mt-3 self-start border-warn/60 text-warn">Needs LAN over internet</Badge> : null}
                 {g.description ? <p className="mt-3 text-sm text-muted-foreground">{g.description}</p> : null}
@@ -180,7 +187,9 @@ function GameFormBody({ groupId, game, onDone }: { groupId: string; game?: Game;
 
   const call = useServerFn(saveGame);
   type Input = NonNullable<Parameters<typeof call>[0]>["data"];
-  const save = useAction((d: Input) => call({ data: d }), { success: game ? "Game updated." : "Game added.", onDone });
+  const save = useAction((d: Input) => call({ data: d }), {
+    success: (r) => (r.pending ? SENT_FOR_APPROVAL : game ? "Game updated." : "Game added."), onDone,
+  });
 
   return (
     <form

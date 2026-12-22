@@ -4,12 +4,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { Copy, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, Field, str, When } from "@/components/app/bits";
+import { MemberPermissions, Proposals, SENT_FOR_APPROVAL } from "@/components/app/proposals";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAction } from "@/hooks/use-action";
 import { inviteMember, removeMember, revokeInvite, setMemberRole } from "@/lib/groups.functions";
 import { pageHead } from "@/lib/head";
+import { contribution } from "@/lib/permissions";
 import { groupQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/_authenticated/g/$groupId/members")({
@@ -32,13 +34,14 @@ function Members() {
   const navigate = useNavigate();
   const { data } = useSuspenseQuery(groupQuery(groupId));
   const organizer = data.role === "organizer";
+  const canInvite = contribution(data.role, data.permissions.invites, user.id) !== "refuse";
 
   const callInvite = useServerFn(inviteMember);
   const callRevoke = useServerFn(revokeInvite);
   const callRole = useServerFn(setMemberRole);
   const callRemove = useServerFn(removeMember);
   const invite = useAction((email: string) => callInvite({ data: { groupId, email } }), {
-    success: (r) => (r.emailed ? "Invitation emailed." : "Invitation created. Email isn't set up, so copy the link below and send it yourself."),
+    success: (r) => (r.pending ? SENT_FOR_APPROVAL : r.emailed ? "Invitation emailed." : "Invitation created. Email isn't set up, so copy the link below and send it yourself."),
   });
   const revoke = useAction((inviteId: string) => callRevoke({ data: { groupId, inviteId } }), { success: "Invitation withdrawn." });
   const setRole = useAction((d: { userId: string; role: "organizer" | "member" }) => callRole({ data: { groupId, ...d } }));
@@ -51,7 +54,7 @@ function Members() {
 
   return (
     <section className="grid gap-10">
-      {organizer ? (
+      {canInvite ? (
         <div>
           <h2 className="text-xl font-semibold">Invite someone</h2>
           <p className="mt-1 text-sm text-muted-foreground">People can only join with an invitation. It stays valid for 14 days.</p>
@@ -72,6 +75,7 @@ function Members() {
               <Send className="h-4 w-4" aria-hidden /> {invite.isPending ? "Inviting…" : "Send invitation"}
             </Button>
           </form>
+          <div className="mt-5 empty:hidden"><Proposals groupId={groupId} area="invites" /></div>
           {data.invitations.length > 0 ? (
             <ul className="mt-5 divide-y divide-border rounded-lg border border-border bg-card">
               {data.invitations.map((i) => (
@@ -140,6 +144,7 @@ function Members() {
           Leave this group
         </Button>
       </div>
+      {organizer ? <MemberPermissions groupId={groupId} permissions={data.permissions} /> : null}
     </section>
   );
 }

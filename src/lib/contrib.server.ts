@@ -1,0 +1,267 @@
+// Saving what organizers and members add to a group: games, servers, polls and invitations.
+// Where a group wants to approve what members add, it waits in `proposals` and is written to its
+// real table only on approval, so the rest of the app never has to filter unapproved content.
+import { z } from "zod";
+import { all, now, one, run, uid } from "./db.server";
+import { baseUrl, newToken, requireMember, type Role, type User } from "./auth.server";
+import { sendMail } from "./mail.server";
+import { announcePoll, notifyProposal } from "./notify.server";
+import { buyDownloadLink } from "./game-fields";
+import { SERVER_REACH, SERVER_STATUSES, serverAddress, statusLabel } from "./server-fields";
+import { asMode, contribution, type Area, type Outcome, type Permissions } from "./permissions";
+
+const id = z.string().min(1).max(64);
+const text = (max: number) => z.string().trim().max(max);
+const num = z.number().int().min(0).max(9999).nullable();
+
+export const gameInput = z.object({
+  groupId: id, id: id.optional(), name: z.string().trim().min(1).max(120), description: text(2000),
+  genre: text(60), releaseYear: num, minPlayers: num, maxPlayers: num, multiplayerType: text(60),
+  platform: text(60), installNotes: text(4000), buyDownloadUrl: buyDownloadLink.default(""),
+  needsNetwork: z.boolean().default(false),
+});
+export const serverInput = z.object({
+  groupId: id, id: id.optional(), name: z.string().trim().min(1).max(120), gameId: id.nullable(),
+  address: serverAddress, joinPassword: text(200), status: z.enum(SERVER_STATUSES), reach: z.enum(SERVER_REACH),
+  notes: text(2000), hidden: z.boolean().default(false),
+});
+export const pollInput = z.object({
+  groupId: id, eventId: id.nullable(), question: z.string().trim().min(1).max(200),
+  mode: z.enum(["single", "multiple", "preference"]), closesAt: z.string().datetime().nullable(),
+  options: z.array(z.string().trim().min(1).max(120)).min(2).max(40), notify: z.boolean(),
+});
+export const inviteInput = z.object({ groupId: id, email: z.string().trim().toLowerCase().email().max(200) });
+export type GameInput = z.infer<typeof gameInput>;
+export type ServerInput = z.infer<typeof serverInput>;
+export type PollInput = z.infer<typeof pollInput>;
+export type InviteInput = z.infer<typeof inviteInput>;
+
+type Actor = { id: string; name: string };
+export const REFUSED = "Only a group organizer can do this.";
+const MAX_WAITING = 30;
+
+export function permissionsOf(groupId: string): Permissions {
+  const row = one<{ member_polls: string; member_games: string; member_servers: string; member_invites: string }>(
+    "SELECT member_polls, member_games, member_servers, member_invites FROM groups WHERE id = ?", groupId,
+  );
+  return {
+    polls: asMode(row?.member_polls), games: asMode(row?.member_games),
+    servers: asMode(row?.member_servers), invites: asMode(row?.member_invites),
+  };
+}
+
+/** The signed-in member and what happens to what they send: saved now, waiting for an organizer, or refused. */
+export function contributor(groupId: string, area: Area, ownerId?: string | null): { user: User; role: Role; outcome: Outcome } {
+  const { user, role } = requireMember(groupId);
+  const outcome = contribution(role, permissionsOf(groupId)[area], user.id, ownerId);
+  if (outcome === "refuse") throw new Error(REFUSED);
+  return { user, role, outcome };
+}
+
+export const gameOwner = (groupId: string, gameId: string): string | null =>
+  one<{ created_by: string | null }>("SELECT created_by FROM games WHERE id = ? AND group_id = ?", gameId, groupId)?.created_by ?? null;
+/** Servers read from a panel belong to the organizers, whoever connected it. */
+export function serverOwner(groupId: string, serverId: string): string | null {
+  const row = one<{ created_by: string | null; host_id: string | null }>(
+    "SELECT created_by, host_id FROM servers WHERE id = ? AND group_id = ?", serverId, groupId,
+  );
+  return row && !row.host_id ? row.created_by : null;
+}
+
+export function applyGame(data: GameInput, userId: string): string {
+  const v = [data.name, data.description, data.genre, data.releaseYear, data.minPlayers, data.maxPlayers,
+    data.multiplayerType, data.platform, data.installNotes, data.buyDownloadUrl, data.needsNetwork ? 1 : 0] as const;
+  if (data.id) {
+    if (!one("SELECT 1 FROM games WHERE id = ? AND group_id = ?", data.id, data.groupId)) throw new Error("That game no longer exists.");
+    run(
+      `UPDATE games SET name = ?, description = ?, genre = ?, release_year = ?, min_players = ?, max_players = ?,
+       multiplayer_type = ?, platform = ?, install_notes = ?, buy_download_url = ?, needs_network = ? WHERE id = ? AND group_id = ?`,
+      ...v, data.id, data.groupId,
+    );
+    return data.id;
+  }
+  const gid = uid();
+  run(
+    `INSERT INTO games (name, description, genre, release_year, min_players, max_players, multiplayer_type,
+     platform, install_notes, buy_download_url, needs_network, id, group_id, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ...v, gid, data.groupId, userId, now(),
+  );
+  return gid;
+}
+
+export function checkServer(data: ServerInput): void {
+  if (data.gameId && !one("SELECT 1 FROM games WHERE id = ? AND group_id = ?", data.gameId, data.groupId)) {
+    throw new Error("That game is not in this group's library.");
+  }
+}
+export function applyServer(data: ServerInput, userId: string): string {
+  checkServer(data);
+  const v = [data.name, data.gameId, data.address, data.joinPassword, data.status, data.reach, data.notes] as const;
+  if (data.id) {
+    const row = one<{ host_id: string | null }>("SELECT host_id FROM servers WHERE id = ? AND group_id = ?", data.id, data.groupId);
+    if (!row) throw new Error("That server no longer exists.");
+    if (row.host_id) {
+      // The panel owns the name, address, status and reach; an organizer adds the rest.
+      run(
+        "UPDATE servers SET game_id = ?, join_password = ?, notes = ?, hidden = ? WHERE id = ? AND group_id = ?",
+        data.gameId, data.joinPassword, data.notes, data.hidden ? 1 : 0, data.id, data.groupId,
+      );
+    } else {
+      run(
+        "UPDATE servers SET name = ?, game_id = ?, address = ?, join_password = ?, status = ?, reach = ?, notes = ? WHERE id = ? AND group_id = ?",
+        ...v, data.id, data.groupId,
+      );
+    }
+    return data.id;
+  }
+  const sid = uid();
+  run(
+    "INSERT INTO servers (name, game_id, address, join_password, status, reach, notes, id, group_id, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ...v, sid, data.groupId, userId, now(),
+  );
+  return sid;
+}
+
+export function checkPoll(data: PollInput): void {
+  if (data.eventId && !one("SELECT 1 FROM events WHERE id = ? AND group_id = ?", data.eventId, data.groupId)) {
+    throw new Error("Event not found.");
+  }
+}
+export async function applyPoll(data: PollInput, userId: string): Promise<string> {
+  checkPoll(data);
+  const pid = uid();
+  run(
+    "INSERT INTO polls (id, group_id, event_id, question, mode, closes_at, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    pid, data.groupId, data.eventId, data.question, data.mode, data.closesAt, userId, now(),
+  );
+  data.options.forEach((label, i) =>
+    run("INSERT INTO poll_options (id, poll_id, label, position) VALUES (?, ?, ?, ?)", uid(), pid, label, i),
+  );
+  if (data.notify) await announcePoll(pid, false);
+  return pid;
+}
+
+export function checkInvite(data: InviteInput): void {
+  const already = one(
+    "SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND u.email = ?",
+    data.groupId, data.email,
+  );
+  if (already) throw new Error("This person is already a member.");
+}
+export async function applyInvite(data: InviteInput, inviter: Actor): Promise<{ link: string; emailed: boolean }> {
+  checkInvite(data);
+  run("DELETE FROM invitations WHERE group_id = ? AND email = ? AND accepted_at IS NULL", data.groupId, data.email);
+  const token = newToken();
+  run(
+    "INSERT INTO invitations (id, group_id, email, token, invited_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    uid(), data.groupId, data.email, token, inviter.id, now(), new Date(Date.now() + 14 * 864e5).toISOString(),
+  );
+  const group = one<{ name: string }>("SELECT name FROM groups WHERE id = ?", data.groupId);
+  const link = `${baseUrl()}/invite/${token}`;
+  const status = await sendMail(
+    data.email,
+    `${inviter.name} invited you to ${group?.name ?? "a group"} on LAN Party Planner`,
+    `Hi,\n\n${inviter.name} invited you to join ${group?.name ?? "a group"}, where LAN parties get planned: dates, games and who's coming.\n\nAccept the invitation (valid for 14 days):\n${link}`,
+  );
+  return { link, emailed: status === "sent" };
+}
+
+/** Keeps what a member sent until an organizer approves or declines it, and tells the organizers. */
+export async function propose(groupId: string, user: Actor, area: Area, targetId: string | null, payload: unknown, title: string) {
+  // A newer change to the same thing replaces the one still waiting.
+  if (targetId) {
+    run("DELETE FROM proposals WHERE group_id = ? AND user_id = ? AND area = ? AND target_id = ? AND status = 'pending'", groupId, user.id, area, targetId);
+  }
+  const waiting = one<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM proposals WHERE group_id = ? AND user_id = ? AND status = 'pending'", groupId, user.id,
+  )?.n ?? 0;
+  if (waiting >= MAX_WAITING) throw new Error("You already have a lot waiting for approval. Wait for an organizer to go through it first.");
+  run(
+    "INSERT INTO proposals (id, group_id, user_id, area, target_id, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    uid(), groupId, user.id, area, targetId, JSON.stringify(payload), now(),
+  );
+  await notifyProposal(groupId, user, area, title);
+}
+
+export type ProposalRow = { id: string; group_id: string; user_id: string; area: Area; target_id: string | null; payload: string };
+
+const parsed = (p: ProposalRow): Record<string, unknown> => {
+  const raw: unknown = JSON.parse(p.payload);
+  return { ...(typeof raw === "object" && raw !== null ? raw : {}), groupId: p.group_id };
+};
+
+/** Writes an approved proposal to its real table, on behalf of the member who sent it. */
+export async function applyProposal(p: ProposalRow): Promise<void> {
+  const proposer = one<Actor>("SELECT id, name FROM users WHERE id = ?", p.user_id);
+  if (!proposer) throw new Error("The person who sent this no longer has an account.");
+  const raw = parsed(p);
+  if (p.area === "games") applyGame(gameInput.parse(raw), proposer.id);
+  else if (p.area === "servers") applyServer({ ...serverInput.parse(raw), hidden: false }, proposer.id);
+  else if (p.area === "polls") await applyPoll(pollInput.parse(raw), proposer.id);
+  else await applyInvite(inviteInput.parse(raw), proposer);
+}
+
+const pollModes = { single: "Pick exactly one", multiple: "Pick any number", preference: "Rate every choice" } as const;
+
+/** A readable summary of a proposal for the people who review it. */
+export function describeProposal(p: ProposalRow): { title: string; details: [string, string][] } {
+  let raw: Record<string, unknown>;
+  try {
+    raw = parsed(p);
+  } catch {
+    return { title: "Unreadable suggestion", details: [] };
+  }
+  const rows = (pairs: [string, string | number | null | undefined][]) =>
+    pairs.filter((r): r is [string, string | number] => r[1] !== null && r[1] !== undefined && r[1] !== "").map(([k, v]): [string, string] => [k, String(v)]);
+  if (p.area === "games") {
+    const g = gameInput.safeParse(raw);
+    if (!g.success) return { title: "Unreadable suggestion", details: [] };
+    const d = g.data;
+    return {
+      title: d.name,
+      details: rows([
+        ["Genre", d.genre], ["Released", d.releaseYear], ["Minimum players", d.minPlayers], ["Maximum players", d.maxPlayers],
+        ["Multiplayer", d.multiplayerType], ["Platform", d.platform], ["Description", d.description],
+        ["Buy or download link", d.buyDownloadUrl], ["Needs LAN over internet", d.needsNetwork ? "Yes" : ""], ["How to install", d.installNotes],
+      ]),
+    };
+  }
+  if (p.area === "servers") {
+    const s = serverInput.safeParse(raw);
+    if (!s.success) return { title: "Unreadable suggestion", details: [] };
+    const d = s.data;
+    const game = d.gameId ? one<{ name: string }>("SELECT name FROM games WHERE id = ? AND group_id = ?", d.gameId, p.group_id)?.name : "";
+    return {
+      title: d.name,
+      details: rows([
+        ["Address", d.address], ["Password", d.joinPassword], ["Game", game], ["Status", statusLabel[d.status]],
+        ["Reach", d.reach === "network" ? "Only over LAN over internet" : "Open on the internet"], ["Notes", d.notes],
+      ]),
+    };
+  }
+  if (p.area === "polls") {
+    const q = pollInput.safeParse(raw);
+    if (!q.success) return { title: "Unreadable suggestion", details: [] };
+    const d = q.data;
+    return {
+      title: d.question,
+      details: rows([
+        ["Choices", d.options.join(", ")], ["How people vote", pollModes[d.mode]],
+        ["Voting closes", d.closesAt], ["On approval", d.notify ? "Everyone in the group is emailed a link to vote" : ""],
+      ]),
+    };
+  }
+  const i = inviteInput.safeParse(raw);
+  return { title: i.success ? i.data.email : "Unreadable suggestion", details: [] };
+}
+
+export const pendingByArea = (groupId: string): Record<Area, number> => {
+  const out: Record<Area, number> = { polls: 0, games: 0, servers: 0, invites: 0 };
+  const rows = all<{ area: Area; n: number }>(
+    `SELECT p.area, COUNT(*) AS n FROM proposals p JOIN memberships m ON m.group_id = p.group_id AND m.user_id = p.user_id
+     WHERE p.group_id = ? AND p.status = 'pending' GROUP BY p.area`,
+    groupId,
+  );
+  for (const r of rows) if (r.area in out) out[r.area] = r.n;
+  return out;
+};

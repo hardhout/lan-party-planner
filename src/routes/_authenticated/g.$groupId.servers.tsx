@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Copy, ExternalLink, Network as NetworkIcon, Pencil, Plug, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, Field, When } from "@/components/app/bits";
+import { Proposals, SENT_FOR_APPROVAL } from "@/components/app/proposals";
 import { HostDialog, HostHeader } from "@/components/app/server-hosts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/use-action";
 import { pageHead } from "@/lib/head";
-import { gamesQuery, serversQuery } from "@/lib/queries";
+import { canRemove, contribution } from "@/lib/permissions";
+import { gamesQuery, groupQuery, serversQuery } from "@/lib/queries";
 import {
   canRequestAccess, networkLink, SERVER_STATUSES, serverAddress, statusLabel,
   type ServerReach, type ServerStatus,
@@ -54,11 +56,21 @@ function Servers() {
     refetchInterval: (query) => (query.state.data?.hosts.length ? 30_000 : false),
   });
   const organizer = data.role === "organizer";
+  const { user } = Route.useRouteContext();
+  const { data: group } = useSuspenseQuery(groupQuery(groupId));
+  const mode = group.permissions.servers;
+  const canAdd = contribution(data.role, mode, user.id) !== "refuse";
+  // Servers read from a panel are the organizers' to manage.
+  const owner = (s: Server) => (s.host_id ? null : s.created_by);
   const networkName = data.network?.name ?? "LAN over internet";
   const connected = data.myRequest?.status === "approved";
   const manual = data.servers.filter((s) => !s.host_id);
   const card = (s: Server) => (
-    <ServerCard key={s.id} groupId={groupId} server={s} organizer={organizer} networkName={networkName} connected={connected} />
+    <ServerCard
+      key={s.id} groupId={groupId} server={s}
+      canEdit={contribution(data.role, mode, user.id, owner(s)) !== "refuse"}
+      canDelete={!s.host_id && canRemove(data.role, mode, user.id, owner(s))}
+      networkName={networkName} connected={connected} />
   );
 
   return (
@@ -66,19 +78,20 @@ function Servers() {
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold">Game servers</h2>
-          {organizer ? (
+          {canAdd ? (
             <div className="flex flex-wrap gap-2">
-              <HostDialog groupId={groupId} trigger={<Button variant="outline"><Plug className="h-4 w-4" aria-hidden /> Connect a panel</Button>} />
+              {organizer ? <HostDialog groupId={groupId} trigger={<Button variant="outline"><Plug className="h-4 w-4" aria-hidden /> Connect a panel</Button>} /> : null}
               <ServerDialog groupId={groupId} trigger={<Button><Plus className="h-4 w-4" aria-hidden /> Add server</Button>} />
             </div>
           ) : null}
         </div>
         <div className="mt-4 grid gap-8">
+          <div className="empty:hidden"><Proposals groupId={groupId} area="servers" /></div>
           {data.servers.length === 0 && data.hosts.length === 0 ? (
             <Empty title="No servers yet">
               {organizer
                 ? "Connect your server panel to list everything running on it with live status, or add a single server by hand."
-                : "Your organizer hasn't added any servers yet."}
+                : canAdd ? "Add your own game server so the group can find it." : "Your organizer hasn't added any servers yet."}
             </Empty>
           ) : null}
           {data.hosts.map((h) => {
@@ -159,8 +172,8 @@ function Servers() {
   );
 }
 
-function ServerCard({ groupId, server: s, organizer, networkName, connected }: {
-  groupId: string; server: Server; organizer: boolean; networkName: string; connected: boolean;
+function ServerCard({ groupId, server: s, canEdit, canDelete, networkName, connected }: {
+  groupId: string; server: Server; canEdit: boolean; canDelete: boolean; networkName: string; connected: boolean;
 }) {
   const callDelete = useServerFn(deleteServer);
   const remove = useAction(() => callDelete({ data: { groupId, id: s.id } }), { success: "Server removed." });
@@ -175,10 +188,11 @@ function ServerCard({ groupId, server: s, organizer, networkName, connected }: {
             </Link>
           ) : null}
         </div>
-        {organizer ? (
-          <div className="flex shrink-0 gap-1">
-            <ServerDialog groupId={groupId} server={s} trigger={<Button variant="ghost" size="icon" aria-label={`Edit ${s.name}`}><Pencil className="h-4 w-4" /></Button>} />
-            {s.host_id ? null : (
+        <div className="flex shrink-0 gap-1">
+            {canEdit ? (
+              <ServerDialog groupId={groupId} server={s} trigger={<Button variant="ghost" size="icon" aria-label={`Edit ${s.name}`}><Pencil className="h-4 w-4" /></Button>} />
+            ) : null}
+            {!canDelete ? null : (
               <Button
                 variant="ghost"
                 size="icon"
@@ -190,8 +204,7 @@ function ServerCard({ groupId, server: s, organizer, networkName, connected }: {
                 <Trash2 className="h-4 w-4" />
               </Button>
             )}
-          </div>
-        ) : null}
+        </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <Badge variant="outline" className={statusTone[s.status]}>{statusLabel[s.status]}</Badge>
@@ -350,7 +363,9 @@ function ServerForm({ groupId, server, onDone }: { groupId: string; server?: Ser
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const call = useServerFn(saveServer);
   type Input = NonNullable<Parameters<typeof call>[0]>["data"];
-  const save = useAction((d: Input) => call({ data: d }), { success: server ? "Server updated." : "Server added.", onDone });
+  const save = useAction((d: Input) => call({ data: d }), {
+    success: (r) => (r.pending ? SENT_FOR_APPROVAL : server ? "Server updated." : "Server added."), onDone,
+  });
 
   return (
     <form

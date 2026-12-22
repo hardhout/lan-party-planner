@@ -3,9 +3,11 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Empty, When } from "@/components/app/bits";
 import { PollDialog } from "@/components/app/poll-form";
+import { Proposals } from "@/components/app/proposals";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { pageHead } from "@/lib/head";
+import { contribution } from "@/lib/permissions";
 import { groupQuery, pollsQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/_authenticated/g/$groupId/polls/")({
@@ -21,7 +23,8 @@ function Polls() {
   const navigate = useNavigate();
   const { data: polls } = useSuspenseQuery(pollsQuery(groupId));
   const { data: group } = useSuspenseQuery(groupQuery(groupId));
-  const organizer = group.role === "organizer";
+  const { user } = Route.useRouteContext();
+  const organizer = contribution(group.role, group.permissions.polls, user.id) !== "refuse";
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -35,6 +38,7 @@ function Polls() {
         ) : null}
       </div>
       <div className="mt-4">
+        <Proposals groupId={groupId} area="polls" />
         {polls.length === 0 ? (
           <Empty title="No polls yet">
             {organizer ? "Ask the group to decide on games, a date or anything else." : "Nothing to vote on right now."}

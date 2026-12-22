@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/hooks/use-action";
 import { createPoll } from "@/lib/polls.functions";
+import { SENT_FOR_APPROVAL } from "./proposals";
 import { gamesQuery } from "@/lib/queries";
 import type { PollMode } from "@/lib/rules";
 
@@ -22,11 +23,11 @@ export function PollDialog(props: { groupId: string; eventId?: string; trigger: 
   const call = useServerFn(createPoll);
   type Input = NonNullable<Parameters<typeof call>[0]>["data"];
   const create = useAction((d: Input) => call({ data: d }), {
-    success: "Poll created.",
+    success: (r) => (r.pending ? SENT_FOR_APPROVAL : "Poll created."),
     onDone: (r) => {
       setOpen(false);
       setOptions("");
-      props.onCreated?.(r.id);
+      if (r.id) props.onCreated?.(r.id);
     },
   });
   const lines = options.split("\n").map((l) => l.trim()).filter(Boolean);

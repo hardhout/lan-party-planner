@@ -13,5 +13,8 @@ address players connect to, with live status. Built so more panels (WISP, Puffer
 Sign-in protection (done): five failed password attempts within 10 minutes lock the client address for
 15 minutes; successful sign-in clears its failures. Trusted forwarding headers are opt-in.
 
+Member permissions (done): per group, organizers choose for polls, games, servers and invitations whether
+members may add them, and whether an organizer approves each one first. Members change only their own.
+
 Later (not started): file library, more server panels (WISP, PufferPanel), automatic NetBird enrolment, event feedback and history,
 date-availability polls linked to an event, duplicating a past event.

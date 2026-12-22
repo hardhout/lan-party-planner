@@ -7,6 +7,14 @@ people who haven't answered yet.
 Self-hosted and self-contained: one container, one data folder, no outside
 accounts or database services.
 
+## What members can add
+
+By default only a group's organizers add polls, games, servers and invitations. On the Members page an
+organizer can open each of these up to members, either straight away or after approval. With approval,
+what a member adds or changes stays hidden from the group until an organizer approves it; organizers get
+an email and see a counter on the section's tab. Members can only change what they added themselves, and
+connecting a server panel always stays with organizers.
+
 ## License
 
 LAN Party Planner is licensed under the [MIT License](LICENSE). You may download,

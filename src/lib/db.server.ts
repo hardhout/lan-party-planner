@@ -113,6 +113,13 @@ CREATE TABLE IF NOT EXISTS network_requests (
   created_at TEXT NOT NULL, decided_at TEXT,
   UNIQUE (group_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS proposals (
+  id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  area TEXT NOT NULL, target_id TEXT, payload TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending', reply TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL, decided_at TEXT
+);
 `;
 
 export function dataDir(): string {
@@ -132,8 +139,16 @@ export function getDb(): DatabaseSync {
   const eventColumns = new Set((conn.prepare("PRAGMA table_info(events)").all() as { name: string }[]).map((c) => c.name));
   const gameColumns = new Set((conn.prepare("PRAGMA table_info(games)").all() as { name: string }[]).map((c) => c.name));
   const serverColumns = new Set((conn.prepare("PRAGMA table_info(servers)").all() as { name: string }[]).map((c) => c.name));
+  const groupColumns = new Set((conn.prepare("PRAGMA table_info(groups)").all() as { name: string }[]).map((c) => c.name));
   conn.exec("BEGIN");
   try {
+    // What members may add themselves: 'off' (organizers only), 'review' (after approval) or 'open'.
+    for (const column of ["member_polls", "member_games", "member_servers", "member_invites"]) {
+      if (!groupColumns.has(column)) conn.exec(`ALTER TABLE groups ADD COLUMN ${column} TEXT NOT NULL DEFAULT 'off'`);
+    }
+    // Who added a game or server, so members can change only their own.
+    if (!gameColumns.has("created_by")) conn.exec("ALTER TABLE games ADD COLUMN created_by TEXT REFERENCES users(id) ON DELETE SET NULL");
+    if (!serverColumns.has("created_by")) conn.exec("ALTER TABLE servers ADD COLUMN created_by TEXT REFERENCES users(id) ON DELETE SET NULL");
     for (const column of ["invitation_image", "voice_url", "messenger_url"]) {
       if (!eventColumns.has(column)) conn.exec(`ALTER TABLE events ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
     }
