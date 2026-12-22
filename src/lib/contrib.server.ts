@@ -9,6 +9,7 @@ import { announcePoll, notifyProposal } from "./notify.server";
 import { fileName, fileNote, formatBytes } from "./file-fields";
 import { isBlob, proposalBlob, removeBlob } from "./files.server";
 import { addFile, groupFile, linkFile, setFileNote } from "./library.server";
+import { addGame, groupGame, linkGame, setGameDetails } from "./game-library.server";
 import { buyDownloadLink } from "./game-fields";
 import { SERVER_REACH, SERVER_STATUSES, serverAddress, statusLabel } from "./server-fields";
 import { asMode, contribution, type Area, type Outcome, type Permissions } from "./permissions";
@@ -17,12 +18,18 @@ const id = z.string().min(1).max(64);
 const text = (max: number) => z.string().trim().max(max);
 const num = z.number().int().min(0).max(9999).nullable();
 
-export const gameInput = z.object({
-  groupId: id, id: id.optional(), name: z.string().trim().min(1).max(120), description: text(2000),
+/** What a game's card shows; the same fields whichever group, or the admin, saves them. */
+export const gameDetails = z.object({
+  name: z.string().trim().min(1).max(120), description: text(2000),
   genre: text(60), releaseYear: num, minPlayers: num, maxPlayers: num, multiplayerType: text(60),
   platform: text(60), installNotes: text(4000), buyDownloadUrl: buyDownloadLink.default(""),
   needsNetwork: z.boolean().default(false),
 });
+/** `custom` (not from Steam) counts only for a new game: it then joins the shared library of this installation. */
+export const gameInput = gameDetails.extend({ groupId: id, id: id.optional(), custom: z.boolean().default(false) });
+/** A custom game that is already in the installation's library, to be listed in one more group. */
+export const gameLinkInput = z.object({ groupId: id, gameId: id });
+export type GameLinkInput = z.infer<typeof gameLinkInput>;
 export const serverInput = z.object({
   groupId: id, id: id.optional(), name: z.string().trim().min(1).max(120), gameId: id.nullable(),
   address: serverAddress, joinPassword: text(200), status: z.enum(SERVER_STATUSES), reach: z.enum(SERVER_REACH),
@@ -73,8 +80,6 @@ export function contributor(groupId: string, area: Area, ownerId?: string | null
   return { user, role, outcome };
 }
 
-export const gameOwner = (groupId: string, gameId: string): string | null =>
-  one<{ created_by: string | null }>("SELECT created_by FROM games WHERE id = ? AND group_id = ?", gameId, groupId)?.created_by ?? null;
 /** Servers read from a panel belong to the organizers, whoever connected it. */
 export function serverOwner(groupId: string, serverId: string): string | null {
   const row = one<{ created_by: string | null; host_id: string | null }>(
@@ -84,28 +89,14 @@ export function serverOwner(groupId: string, serverId: string): string | null {
 }
 
 export function applyGame(data: GameInput, userId: string): string {
-  const v = [data.name, data.description, data.genre, data.releaseYear, data.minPlayers, data.maxPlayers,
-    data.multiplayerType, data.platform, data.installNotes, data.buyDownloadUrl, data.needsNetwork ? 1 : 0] as const;
-  if (data.id) {
-    if (!one("SELECT 1 FROM games WHERE id = ? AND group_id = ?", data.id, data.groupId)) throw new Error("That game no longer exists.");
-    run(
-      `UPDATE games SET name = ?, description = ?, genre = ?, release_year = ?, min_players = ?, max_players = ?,
-       multiplayer_type = ?, platform = ?, install_notes = ?, buy_download_url = ?, needs_network = ? WHERE id = ? AND group_id = ?`,
-      ...v, data.id, data.groupId,
-    );
-    return data.id;
-  }
-  const gid = uid();
-  run(
-    `INSERT INTO games (name, description, genre, release_year, min_players, max_players, multiplayer_type,
-     platform, install_notes, buy_download_url, needs_network, id, group_id, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ...v, gid, data.groupId, userId, now(),
-  );
-  return gid;
+  if (!data.id) return addGame(data, userId);
+  if (!groupGame(data.groupId, data.id)) throw new Error("That game no longer exists.");
+  return setGameDetails(data.id, data);
 }
+export const applyGameLink = (data: GameLinkInput, userId: string): string => linkGame(data.groupId, data.gameId, userId);
 
 export function checkServer(data: ServerInput): void {
-  if (data.gameId && !one("SELECT 1 FROM games WHERE id = ? AND group_id = ?", data.gameId, data.groupId)) {
+  if (data.gameId && !groupGame(data.groupId, data.gameId)) {
     throw new Error("That game is not in this group's library.");
   }
 }
@@ -217,7 +208,8 @@ export async function applyProposal(p: ProposalRow): Promise<void> {
   const proposer = one<Actor>("SELECT id, name FROM users WHERE id = ?", p.user_id);
   if (!proposer) throw new Error("The person who sent this no longer has an account.");
   const raw = parsed(p);
-  if (p.area === "games") applyGame(gameInput.parse(raw), proposer.id);
+  if (p.area === "games" && !p.target_id && "gameId" in raw) applyGameLink(gameLinkInput.parse(raw), proposer.id);
+  else if (p.area === "games") applyGame(gameInput.parse(raw), proposer.id);
   else if (p.area === "servers") applyServer({ ...serverInput.parse(raw), hidden: false }, proposer.id);
   else if (p.area === "polls") await applyPoll(pollInput.parse(raw), proposer.id);
   else if (p.area === "files" && p.target_id) applyFileNote(fileNoteInput.parse({ ...raw, id: p.target_id }));
@@ -238,6 +230,12 @@ export function describeProposal(p: ProposalRow): { title: string; details: [str
   }
   const rows = (pairs: [string, string | number | null | undefined][]) =>
     pairs.filter((r): r is [string, string | number] => r[1] !== null && r[1] !== undefined && r[1] !== "").map(([k, v]): [string, string] => [k, String(v)]);
+  if (p.area === "games" && !p.target_id && "gameId" in raw) {
+    const l = gameLinkInput.safeParse(raw);
+    const g = l.success ? one<{ name: string; genre: string; description: string }>("SELECT name, genre, description FROM games WHERE id = ? AND custom = 1", l.data.gameId) : undefined;
+    if (!g) return { title: "A game that is no longer in the shared library", details: [] };
+    return { title: g.name, details: rows([["From", "The shared custom games of this installation"], ["Genre", g.genre], ["Description", g.description]]) };
+  }
   if (p.area === "games") {
     const g = gameInput.safeParse(raw);
     if (!g.success) return { title: "Unreadable suggestion", details: [] };
@@ -245,6 +243,7 @@ export function describeProposal(p: ProposalRow): { title: string; details: [str
     return {
       title: d.name,
       details: rows([
+        ["Shared", !p.target_id && d.custom ? "Custom game: other groups on this installation can add it too" : ""],
         ["Genre", d.genre], ["Released", d.releaseYear], ["Minimum players", d.minPlayers], ["Maximum players", d.maxPlayers],
         ["Multiplayer", d.multiplayerType], ["Platform", d.platform], ["Description", d.description],
         ["Buy or download link", d.buyDownloadUrl], ["Needs LAN over internet", d.needsNetwork ? "Yes" : ""], ["How to install", d.installNotes],
@@ -255,7 +254,7 @@ export function describeProposal(p: ProposalRow): { title: string; details: [str
     const s = serverInput.safeParse(raw);
     if (!s.success) return { title: "Unreadable suggestion", details: [] };
     const d = s.data;
-    const game = d.gameId ? one<{ name: string }>("SELECT name FROM games WHERE id = ? AND group_id = ?", d.gameId, p.group_id)?.name : "";
+    const game = d.gameId ? groupGame(p.group_id, d.gameId)?.name : "";
     return {
       title: d.name,
       details: rows([

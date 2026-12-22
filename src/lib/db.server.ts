@@ -6,6 +6,18 @@ import { join, resolve } from "node:path";
 
 let db: DatabaseSync | undefined;
 
+// A game is stored once. `custom` games (not from Steam) are shared: any group may list them.
+const GAMES = `
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', genre TEXT NOT NULL DEFAULT '',
+  release_year INTEGER, min_players INTEGER, max_players INTEGER,
+  multiplayer_type TEXT NOT NULL DEFAULT '', platform TEXT NOT NULL DEFAULT '',
+  install_notes TEXT NOT NULL DEFAULT '', buy_download_url TEXT NOT NULL DEFAULT '',
+  needs_network INTEGER NOT NULL DEFAULT 0, custom INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT ''
+`;
+const GAME_COLUMNS = ["id", "name", "description", "genre", "release_year", "min_players", "max_players", "multiplayer_type",
+  "platform", "install_notes", "buy_download_url", "needs_network", "created_by", "created_at"];
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
@@ -38,13 +50,7 @@ CREATE TABLE IF NOT EXISTS invitations (
   email TEXT NOT NULL, token TEXT NOT NULL UNIQUE, invited_by TEXT NOT NULL REFERENCES users(id),
   created_at TEXT NOT NULL, expires_at TEXT NOT NULL, accepted_at TEXT
 );
-CREATE TABLE IF NOT EXISTS games (
-  id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
-  name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', genre TEXT NOT NULL DEFAULT '',
-  release_year INTEGER, min_players INTEGER, max_players INTEGER,
-  multiplayer_type TEXT NOT NULL DEFAULT '', platform TEXT NOT NULL DEFAULT '',
-  install_notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
-);
+CREATE TABLE IF NOT EXISTS games (${GAMES});
 CREATE TABLE IF NOT EXISTS events (
   id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
   title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'physical',
@@ -131,7 +137,44 @@ CREATE TABLE IF NOT EXISTS group_files (
   added_by TEXT REFERENCES users(id) ON DELETE SET NULL, added_at TEXT NOT NULL,
   PRIMARY KEY (group_id, file_id)
 );
+CREATE TABLE IF NOT EXISTS group_games (
+  group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  added_by TEXT REFERENCES users(id) ON DELETE SET NULL, added_at TEXT NOT NULL,
+  PRIMARY KEY (group_id, game_id)
+);
 `;
+
+/**
+ * Games used to belong to one group. They now sit in one table for the whole installation and groups list
+ * them through group_games; every existing game stays in its group, as a game that is not shared.
+ * Foreign keys are off while the table is replaced, so events and servers keep pointing at their games.
+ */
+function shareGames(conn: DatabaseSync): void {
+  const old = new Set((conn.prepare("PRAGMA table_info(games)").all() as { name: string }[]).map((c) => c.name));
+  if (!old.has("group_id")) return;
+  const columns = GAME_COLUMNS.filter((c) => old.has(c)).join(", ");
+  conn.exec("PRAGMA foreign_keys = OFF");
+  try {
+    conn.exec("BEGIN");
+    conn.exec(`
+      CREATE TABLE games_library (${GAMES});
+      INSERT INTO games_library (${columns}) SELECT ${columns} FROM games;
+      INSERT OR IGNORE INTO group_games (group_id, game_id, added_by, added_at)
+        SELECT group_id, id, ${old.has("created_by") ? "created_by" : "NULL"}, ${old.has("created_at") ? "created_at" : "''"}
+        FROM games WHERE group_id IN (SELECT id FROM groups);
+      DROP TABLE games;
+      ALTER TABLE games_library RENAME TO games;
+    `);
+    if (conn.prepare("PRAGMA foreign_key_check").all().length > 0) throw new Error("Moving the games failed a consistency check.");
+    conn.exec("COMMIT");
+  } catch (error) {
+    conn.exec("ROLLBACK");
+    throw error;
+  } finally {
+    conn.exec("PRAGMA foreign_keys = ON");
+  }
+}
 
 export function dataDir(): string {
   return resolve(process.env["DATA_DIR"] ?? join(process.cwd(), "data.local"));
@@ -189,9 +232,16 @@ export function getDb(): DatabaseSync {
         DROP TABLE file_links;
       `);
     }
+    if (!gameColumns.has("custom")) conn.exec("ALTER TABLE games ADD COLUMN custom INTEGER NOT NULL DEFAULT 0");
     conn.exec("COMMIT");
   } catch (error) {
     conn.exec("ROLLBACK");
+    conn.close();
+    throw error;
+  }
+  try {
+    shareGames(conn);
+  } catch (error) {
     conn.close();
     throw error;
   }

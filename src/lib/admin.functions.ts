@@ -4,6 +4,8 @@ import { all, getSetting, setSetting } from "./db.server";
 import { baseUrl, requireAdmin } from "./auth.server";
 import { allGroups, joinAsOrganizer } from "./groups.server";
 import { destroyFile } from "./library.server";
+import { gameDetails } from "./contrib.server";
+import { allGames, destroyGame, setCustom, setGameDetails } from "./game-library.server";
 import { recentOutbox, sendMail, smtpConfig, type SmtpConfig } from "./mail.server";
 
 const id = z.string().min(1).max(64);
@@ -17,6 +19,8 @@ export const getAdmin = createServerFn({ method: "GET" }).handler(async () => {
     effectiveBaseUrl: baseUrl(),
     outbox: recentOutbox(),
     groups: allGroups(admin.id),
+    // Every game, so the admin can say which are custom (shared) and keep those up to date.
+    games: allGames(),
     // The whole file library, with the groups that list each file.
     files: all<{ id: string; name: string; size: number; downloads: number; created_at: string; by: string | null; groups: string | null }>(
       `SELECT f.id, f.name, f.size, f.downloads, f.created_at, u.name AS by,
@@ -42,6 +46,33 @@ export const deleteLibraryFile = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     requireAdmin();
     destroyFile(data.id);
+    return { ok: true };
+  });
+
+/** Marks a game as custom, which shares it with every group, or as not custom while one group at most lists it. */
+export const setGameCustom = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ id, custom: z.boolean() }).parse(d))
+  .handler(async ({ data }) => {
+    requireAdmin();
+    setCustom(data.id, data.custom);
+    return { custom: data.custom };
+  });
+
+/** Changes a game's details for every group that lists it. */
+export const saveLibraryGame = createServerFn({ method: "POST" })
+  .inputValidator((d) => gameDetails.extend({ id }).parse(d))
+  .handler(async ({ data }) => {
+    requireAdmin();
+    setGameDetails(data.id, data);
+    return { ok: true };
+  });
+
+/** Deletes a game for every group; events and servers that used it let go of it. */
+export const deleteLibraryGame = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ id }).parse(d))
+  .handler(async ({ data }) => {
+    requireAdmin();
+    destroyGame(data.id);
     return { ok: true };
   });
 

@@ -119,7 +119,7 @@ export const setEventGames = createServerFn({ method: "POST" })
     run("DELETE FROM event_games WHERE event_id = ?", event.id);
     for (const gameId of data.gameIds) {
       run(
-        "INSERT OR IGNORE INTO event_games (event_id, game_id) SELECT ?, id FROM games WHERE id = ? AND group_id = ?",
+        "INSERT OR IGNORE INTO event_games (event_id, game_id) SELECT ?, game_id FROM group_games WHERE game_id = ? AND group_id = ?",
         event.id, gameId, event.group_id,
       );
     }

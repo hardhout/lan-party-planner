@@ -43,3 +43,18 @@ export function contribution(role: GroupRole, mode: Mode, userId: string, ownerI
 export function canRemove(role: GroupRole, mode: Mode, userId: string, ownerId: string | null): boolean {
   return role === "organizer" || (mode === "open" && ownerId === userId);
 }
+
+/**
+ * What happens when someone changes a game's details. A custom game is shared by every group that lists it,
+ * so only whoever added it and the installation admin may change it; other games follow the group's rules.
+ */
+export function gameEdit(
+  game: { custom: boolean; createdBy: string | null },
+  who: { id: string; isAdmin: boolean; role: GroupRole },
+  mode: Mode,
+): Outcome {
+  if (!game.custom) return contribution(who.role, mode, who.id, game.createdBy);
+  if (who.isAdmin) return "apply";
+  if (game.createdBy !== who.id) return "refuse";
+  return contribution(who.role, mode, who.id, game.createdBy);
+}

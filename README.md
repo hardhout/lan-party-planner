@@ -69,7 +69,7 @@ is provided without warranty. Third-party dependencies retain their own licenses
 - **Installation admin**: the first account sees every group under Installation settings and can join any of them as an organizer (and then shows in its member list). Group organizers have no access to Installation settings.
 - **Invitation only**: organizers invite people by email; there is no open sign-up. A new person sets up their account from the invitation; someone who already has an account signs in first and then joins.
 - **Events**: in person, online or both, with yes / maybe / no answers and an optional answer deadline.
-- **Games library**: a permanent collection per group, with install notes; events pick games from it.
+- **Games library**: a permanent collection per group, with install notes; events pick games from it. Games filled in from Steam stay with their group. Custom games (not from Steam) are stored once and shared: another group adds one with **Add from library** instead of typing it in again, and every group shows the same details. Only the person who added a custom game and the installation admin can change it; the admin does that, and marks existing games as custom, under Installation settings. Removing a custom game takes it off that group only; it is deleted once no group lists it.
 - **Files**: share game installers, patches and maps with a download link per file; stored once and shared between groups. Not for private or sensitive data, and no malware.
 - **Polls**: pick one, pick several, or rate every choice (definitely / would join / not interested).
 - **Email**: invitations, vote requests and reminders with a personal link that signs the recipient in.

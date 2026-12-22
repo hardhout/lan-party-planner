@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getMe, getInvite } from "./auth.functions";
 import { getGroup, listGroups } from "./groups.functions";
-import { listGames } from "./games.functions";
+import { listGameLibrary, listGames } from "./games.functions";
 import { getEvent, listEvents } from "./events.functions";
 import { getPoll, listPolls } from "./polls.functions";
 import { getAdmin } from "./admin.functions";
@@ -19,6 +19,8 @@ export const groupQuery = (groupId: string) =>
   queryOptions({ queryKey: ["group", groupId], queryFn: () => getGroup({ data: { groupId } }) });
 export const gamesQuery = (groupId: string) =>
   queryOptions({ queryKey: ["games", groupId], queryFn: () => listGames({ data: { groupId } }) });
+export const gameLibraryQuery = (groupId: string) =>
+  queryOptions({ queryKey: ["game-library", groupId], queryFn: () => listGameLibrary({ data: { groupId } }) });
 export const eventsQuery = (groupId: string) =>
   queryOptions({ queryKey: ["events", groupId], queryFn: () => listEvents({ data: { groupId } }) });
 export const eventQuery = (eventId: string) =>

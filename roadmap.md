@@ -28,6 +28,6 @@ instead of uploading again; a file is deleted when its last group removes it or 
 
 Admin groups overview (done): Installation settings lists every group; the admin joins any as a visible organizer.
 
-Shared games library (requested, not started): Games should work like Files, one library for the whole installation that
-groups add from, but for custom games only (not the ones filled in from Steam); the server admin can edit the details of
-custom games.
+Shared games library (done): custom games (not from Steam) are stored once for the whole installation and groups add
+them from the library; only whoever added one and the server admin can edit it; the admin marks existing games as custom
+in Installation settings. Games from Steam stay per group.
