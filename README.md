@@ -1,11 +1,24 @@
 # LAN Party Planner
 
-Plan LAN parties with your gaming group without chasing anyone through chat:
-pick a date, vote on games, see who's coming, and let reminders go only to the
-people who haven't answered yet.
+A self-hosted web app for organizing casual, fun gaming events with a mixed
+group of friends, family and colleagues — purely for the enjoyment of playing
+together, with no tickets, fees or money involved.
+
+Plan LAN parties and game nights without chasing anyone through chat: pick a
+date, vote on games, see who's coming, share files and server details, and let
+reminders go only to the people who haven't answered yet.
 
 Self-hosted and self-contained: one container, one data folder, no outside
 accounts or database services.
+
+## Built for
+
+- **Casual, mixed groups:** gamers of all skill levels, from longtime LAN
+  players to people who only join occasionally.
+- **Get-togethers without commercial overhead:** no payments, sponsorships or
+  ticketing — just people getting together to play.
+- **Self-reliant hosting:** run it locally or on a home server with Docker or
+  TrueNAS, with the app's data stored inside the install.
 
 ## What members can add
 
