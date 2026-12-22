@@ -6,6 +6,7 @@ import { getEvent, listEvents } from "./events.functions";
 import { getPoll, listPolls } from "./polls.functions";
 import { getAdmin } from "./admin.functions";
 import { getServers } from "./servers.functions";
+import { listFiles } from "./files.functions";
 import { listProposals } from "./proposals.functions";
 import type { Area } from "./permissions";
 
@@ -28,5 +29,7 @@ export const pollQuery = (pollId: string) =>
   queryOptions({ queryKey: ["poll", pollId], queryFn: () => getPoll({ data: { pollId } }) });
 export const serversQuery = (groupId: string) =>
   queryOptions({ queryKey: ["servers", groupId], queryFn: () => getServers({ data: { groupId } }) });
+export const filesQuery = (groupId: string) =>
+  queryOptions({ queryKey: ["files", groupId], queryFn: () => listFiles({ data: { groupId } }) });
 export const proposalsQuery = (groupId: string, area: Area) =>
   queryOptions({ queryKey: ["proposals", groupId, area], queryFn: () => listProposals({ data: { groupId, area } }) });

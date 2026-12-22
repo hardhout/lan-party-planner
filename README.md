@@ -9,11 +9,24 @@ accounts or database services.
 
 ## What members can add
 
-By default only a group's organizers add polls, games, servers and invitations. On the Members page an
+By default only a group's organizers add polls, games, servers, files and invitations. On the Members page an
 organizer can open each of these up to members, either straight away or after approval. With approval,
 what a member adds or changes stays hidden from the group until an organizer approves it; organizers get
 an email and see a counter on the section's tab. Members can only change what they added themselves, and
 connecting a server panel always stays with organizers.
+
+## Files
+
+Each group has a **Files** page for the things a LAN party needs: game installers, patches, maps and mods.
+Files are stored as plain files in `files/` inside the data folder and are streamed, so large ones are fine.
+
+**File sharing is not for private or sensitive data.** Every file has its own download link, and anyone who
+has that link can download the file without signing in. Files are not encrypted. The page says so, and
+everyone who uploads confirms it for each file. Removing a file ends its link.
+
+By default only organizers upload; on the Members page they can let members upload too, straight away or
+after approval. One file can be up to 20 GB; set `MAX_UPLOAD_GB` to change that. If the app sits behind a
+reverse proxy, raise the proxy's own upload limit too (for nginx: `client_max_body_size`).
 
 ## License
 
@@ -28,6 +41,7 @@ is provided without warranty. Third-party dependencies retain their own licenses
 - **Invitation only**: organizers invite people by email; there is no open sign-up. A new person sets up their account from the invitation; someone who already has an account signs in first and then joins.
 - **Events**: in person, online or both, with yes / maybe / no answers and an optional answer deadline.
 - **Games library**: a permanent collection per group, with install notes; events pick games from it.
+- **Files**: share game installers, patches and maps with a download link per file. Not for private or sensitive data.
 - **Polls**: pick one, pick several, or rate every choice (definitely / would join / not interested).
 - **Email**: invitations, vote requests and reminders with a personal link that signs the recipient in.
 - **Automatic reminders**: before an answer deadline, before a poll closes and before an event starts, each sent once.
@@ -92,6 +106,7 @@ app win over environment variables for email.
 | `DATA_DIR` | Folder that holds the database | `/data` in Docker |
 | `PORT` | Port the app listens on | `3000` |
 | `APP_URL` | Address used for links in emails, e.g. `https://lan.example.com` | address of the last sign-in |
+| `MAX_UPLOAD_GB` | Largest single file on the Files page, in GB | `20` |
 | `TZ` | Time zone for dates in emails | `UTC` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Outgoing email server | not set |
 | `SMTP_SECURE` | `true` to use TLS from the start (port 465) | automatic |

@@ -17,9 +17,12 @@ import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedGroupsRouteImport } from './routes/_authenticated/groups'
+import { Route as FTokenRouteImport } from './routes/f.$token'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthenticatedGGroupIdRouteImport } from './routes/_authenticated/g.$groupId'
+import { Route as ApiFilesUploadRouteImport } from './routes/api/files.upload'
 import { Route as AuthenticatedGGroupIdIndexRouteImport } from './routes/_authenticated/g.$groupId.index'
+import { Route as AuthenticatedGGroupIdFilesRouteImport } from './routes/_authenticated/g.$groupId.files'
 import { Route as AuthenticatedGGroupIdGamesRouteImport } from './routes/_authenticated/g.$groupId.games'
 import { Route as AuthenticatedGGroupIdMembersRouteImport } from './routes/_authenticated/g.$groupId.members'
 import { Route as AuthenticatedGGroupIdServersRouteImport } from './routes/_authenticated/g.$groupId.servers'
@@ -66,6 +69,11 @@ const AuthenticatedGroupsRoute = AuthenticatedGroupsRouteImport.update({
   path: '/groups',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const FTokenRoute = FTokenRouteImport.update({
+  id: '/f/$token',
+  path: '/f/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
@@ -76,10 +84,21 @@ const AuthenticatedGGroupIdRoute = AuthenticatedGGroupIdRouteImport.update({
   path: '/g/$groupId',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const ApiFilesUploadRoute = ApiFilesUploadRouteImport.update({
+  id: '/api/files/upload',
+  path: '/api/files/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedGGroupIdIndexRoute =
   AuthenticatedGGroupIdIndexRouteImport.update({
     id: '/',
     path: '/',
+    getParentRoute: () => AuthenticatedGGroupIdRoute,
+  } as any)
+const AuthenticatedGGroupIdFilesRoute =
+  AuthenticatedGGroupIdFilesRouteImport.update({
+    id: '/files',
+    path: '/files',
     getParentRoute: () => AuthenticatedGGroupIdRoute,
   } as any)
 const AuthenticatedGGroupIdGamesRoute =
@@ -127,8 +146,11 @@ export interface FileRoutesByFullPath {
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/groups': typeof AuthenticatedGroupsRoute
+  '/f/$token': typeof FTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/g/$groupId': typeof AuthenticatedGGroupIdRouteWithChildren
+  '/api/files/upload': typeof ApiFilesUploadRoute
+  '/g/$groupId/files': typeof AuthenticatedGGroupIdFilesRoute
   '/g/$groupId/games': typeof AuthenticatedGGroupIdGamesRoute
   '/g/$groupId/members': typeof AuthenticatedGGroupIdMembersRoute
   '/g/$groupId/servers': typeof AuthenticatedGGroupIdServersRoute
@@ -145,7 +167,10 @@ export interface FileRoutesByTo {
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/groups': typeof AuthenticatedGroupsRoute
+  '/f/$token': typeof FTokenRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/api/files/upload': typeof ApiFilesUploadRoute
+  '/g/$groupId/files': typeof AuthenticatedGGroupIdFilesRoute
   '/g/$groupId/games': typeof AuthenticatedGGroupIdGamesRoute
   '/g/$groupId/members': typeof AuthenticatedGGroupIdMembersRoute
   '/g/$groupId/servers': typeof AuthenticatedGGroupIdServersRoute
@@ -164,8 +189,11 @@ export interface FileRoutesById {
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/groups': typeof AuthenticatedGroupsRoute
+  '/f/$token': typeof FTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/_authenticated/g/$groupId': typeof AuthenticatedGGroupIdRouteWithChildren
+  '/api/files/upload': typeof ApiFilesUploadRoute
+  '/_authenticated/g/$groupId/files': typeof AuthenticatedGGroupIdFilesRoute
   '/_authenticated/g/$groupId/games': typeof AuthenticatedGGroupIdGamesRoute
   '/_authenticated/g/$groupId/members': typeof AuthenticatedGGroupIdMembersRoute
   '/_authenticated/g/$groupId/servers': typeof AuthenticatedGGroupIdServersRoute
@@ -184,8 +212,11 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/groups'
+    | '/f/$token'
     | '/invite/$token'
     | '/g/$groupId'
+    | '/api/files/upload'
+    | '/g/$groupId/files'
     | '/g/$groupId/games'
     | '/g/$groupId/members'
     | '/g/$groupId/servers'
@@ -202,7 +233,10 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/groups'
+    | '/f/$token'
     | '/invite/$token'
+    | '/api/files/upload'
+    | '/g/$groupId/files'
     | '/g/$groupId/games'
     | '/g/$groupId/members'
     | '/g/$groupId/servers'
@@ -220,8 +254,11 @@ export interface FileRouteTypes {
     | '/_authenticated/account'
     | '/_authenticated/admin'
     | '/_authenticated/groups'
+    | '/f/$token'
     | '/invite/$token'
     | '/_authenticated/g/$groupId'
+    | '/api/files/upload'
+    | '/_authenticated/g/$groupId/files'
     | '/_authenticated/g/$groupId/games'
     | '/_authenticated/g/$groupId/members'
     | '/_authenticated/g/$groupId/servers'
@@ -237,7 +274,9 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   LinkRoute: typeof LinkRoute
   SetupRoute: typeof SetupRoute
+  FTokenRoute: typeof FTokenRoute
   InviteTokenRoute: typeof InviteTokenRoute
+  ApiFilesUploadRoute: typeof ApiFilesUploadRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -298,6 +337,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGroupsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/f/$token': {
+      id: '/f/$token'
+      path: '/f/$token'
+      fullPath: '/f/$token'
+      preLoaderRoute: typeof FTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/invite/$token': {
       id: '/invite/$token'
       path: '/invite/$token'
@@ -312,11 +358,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGGroupIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/api/files/upload': {
+      id: '/api/files/upload'
+      path: '/api/files/upload'
+      fullPath: '/api/files/upload'
+      preLoaderRoute: typeof ApiFilesUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/g/$groupId/': {
       id: '/_authenticated/g/$groupId/'
       path: '/'
       fullPath: '/g/$groupId/'
       preLoaderRoute: typeof AuthenticatedGGroupIdIndexRouteImport
+      parentRoute: typeof AuthenticatedGGroupIdRoute
+    }
+    '/_authenticated/g/$groupId/files': {
+      id: '/_authenticated/g/$groupId/files'
+      path: '/files'
+      fullPath: '/g/$groupId/files'
+      preLoaderRoute: typeof AuthenticatedGGroupIdFilesRouteImport
       parentRoute: typeof AuthenticatedGGroupIdRoute
     }
     '/_authenticated/g/$groupId/games': {
@@ -365,6 +425,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedGGroupIdRouteChildren {
+  AuthenticatedGGroupIdFilesRoute: typeof AuthenticatedGGroupIdFilesRoute
   AuthenticatedGGroupIdGamesRoute: typeof AuthenticatedGGroupIdGamesRoute
   AuthenticatedGGroupIdMembersRoute: typeof AuthenticatedGGroupIdMembersRoute
   AuthenticatedGGroupIdServersRoute: typeof AuthenticatedGGroupIdServersRoute
@@ -375,6 +436,7 @@ interface AuthenticatedGGroupIdRouteChildren {
 }
 
 const AuthenticatedGGroupIdRouteChildren: AuthenticatedGGroupIdRouteChildren = {
+  AuthenticatedGGroupIdFilesRoute: AuthenticatedGGroupIdFilesRoute,
   AuthenticatedGGroupIdGamesRoute: AuthenticatedGGroupIdGamesRoute,
   AuthenticatedGGroupIdMembersRoute: AuthenticatedGGroupIdMembersRoute,
   AuthenticatedGGroupIdServersRoute: AuthenticatedGGroupIdServersRoute,
@@ -414,7 +476,9 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   LinkRoute: LinkRoute,
   SetupRoute: SetupRoute,
+  FTokenRoute: FTokenRoute,
   InviteTokenRoute: InviteTokenRoute,
+  ApiFilesUploadRoute: ApiFilesUploadRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

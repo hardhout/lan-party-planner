@@ -2,7 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { all, now, one, run } from "./db.server";
 import { requireMember, requireOrganizer } from "./auth.server";
-import { applyProposal, describeProposal, type ProposalRow } from "./contrib.server";
+import { applyProposal, deleteProposals, describeProposal, type ProposalRow } from "./contrib.server";
+import { proposalBlob, removeBlob } from "./files.server";
 import { notifyProposalDecided } from "./notify.server";
 import { AREAS } from "./permissions";
 
@@ -48,6 +49,7 @@ export const decideProposal = createServerFn({ method: "POST" })
       run("DELETE FROM proposals WHERE id = ?", row.id);
     } else {
       run("UPDATE proposals SET status = 'declined', reply = ?, decided_at = ? WHERE id = ?", data.reply, now(), row.id);
+      removeBlob(proposalBlob(row));
     }
     await notifyProposalDecided(data.groupId, row.user_id, row.area, title, data.approve, data.reply);
     return { ok: true };
@@ -58,6 +60,6 @@ export const withdrawProposal = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ groupId: id, id }).parse(d))
   .handler(async ({ data }) => {
     const { user } = requireMember(data.groupId);
-    run("DELETE FROM proposals WHERE id = ? AND group_id = ? AND user_id = ?", data.id, data.groupId, user.id);
+    deleteProposals(data.groupId, user.id, data.id);
     return { ok: true };
   });

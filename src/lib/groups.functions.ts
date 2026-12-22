@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { all, now, one, run, uid } from "./db.server";
 import { baseUrl, requireMember, requireOrganizer, requireUser } from "./auth.server";
-import { applyInvite, checkInvite, contributor, inviteInput, pendingByArea, permissionsOf, propose } from "./contrib.server";
+import { applyInvite, checkInvite, contributor, deleteProposals, inviteInput, pendingByArea, permissionsOf, propose } from "./contrib.server";
 import { AREAS, MODES } from "./permissions";
 
 const id = z.string().min(1).max(64);
@@ -51,7 +51,7 @@ export const getGroup = createServerFn({ method: "GET" })
        WHERE group_id = ? AND accepted_at IS NULL AND expires_at > ? AND (? OR invited_by = ?) ORDER BY created_at DESC`,
       data.groupId, now(), organizer ? 1 : 0, user.id,
     ).map((i) => ({ id: i.id, email: i.email, expiresAt: i.expires_at, link: `${baseUrl()}/invite/${i.token}` }));
-    const waiting = organizer ? pendingByArea(data.groupId) : { polls: 0, games: 0, servers: 0, invites: 0 };
+    const waiting = organizer ? pendingByArea(data.groupId) : { polls: 0, games: 0, servers: 0, files: 0, invites: 0 };
     return { group, role, members, invitations, permissions: permissionsOf(data.groupId), waiting };
   });
 
@@ -60,7 +60,7 @@ export const setMemberPermissions = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ groupId: id, area: z.enum(AREAS), mode: z.enum(MODES) }).parse(d))
   .handler(async ({ data }) => {
     requireOrganizer(data.groupId);
-    const column = { polls: "member_polls", games: "member_games", servers: "member_servers", invites: "member_invites" }[data.area];
+    const column = { polls: "member_polls", games: "member_games", servers: "member_servers", files: "member_files", invites: "member_invites" }[data.area];
     run(`UPDATE groups SET ${column} = ? WHERE id = ?`, data.mode, data.groupId);
     return { ok: true };
   });
@@ -114,6 +114,6 @@ export const removeMember = createServerFn({ method: "POST" })
       throw new Error("A group needs at least one organizer.");
     }
     run("DELETE FROM memberships WHERE group_id = ? AND user_id = ?", data.groupId, data.userId);
-    run("DELETE FROM proposals WHERE group_id = ? AND user_id = ?", data.groupId, data.userId);
+    deleteProposals(data.groupId, data.userId);
     return { ok: true };
   });

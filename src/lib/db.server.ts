@@ -120,6 +120,12 @@ CREATE TABLE IF NOT EXISTS proposals (
   status TEXT NOT NULL DEFAULT 'pending', reply TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL, decided_at TEXT
 );
+CREATE TABLE IF NOT EXISTS files (
+  id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL,
+  blob TEXT NOT NULL UNIQUE, token TEXT NOT NULL UNIQUE, downloads INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL
+);
 `;
 
 export function dataDir(): string {
@@ -143,7 +149,7 @@ export function getDb(): DatabaseSync {
   conn.exec("BEGIN");
   try {
     // What members may add themselves: 'off' (organizers only), 'review' (after approval) or 'open'.
-    for (const column of ["member_polls", "member_games", "member_servers", "member_invites"]) {
+    for (const column of ["member_polls", "member_games", "member_servers", "member_files", "member_invites"]) {
       if (!groupColumns.has(column)) conn.exec(`ALTER TABLE groups ADD COLUMN ${column} TEXT NOT NULL DEFAULT 'off'`);
     }
     // Who added a game or server, so members can change only their own.

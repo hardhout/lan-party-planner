@@ -22,6 +22,9 @@ it("keeps existing groups organizers-only and existing games untouched when memb
     const db = (await import("@/lib/db.server")).getDb();
     expect(db.prepare("SELECT member_polls, member_games, member_servers, member_invites FROM groups").get())
       .toMatchObject({ member_polls: "off", member_games: "off", member_servers: "off", member_invites: "off" });
+    expect(db.prepare("SELECT member_files FROM groups").get()).toMatchObject({ member_files: "off" });
+    db.exec("INSERT INTO files (id, group_id, name, size, blob, token, created_at) VALUES ('f', 'g', 'a.zip', 1, 'b', 't', 't')");
+    expect(db.prepare("SELECT downloads, note FROM files").get()).toMatchObject({ downloads: 0, note: "" });
     expect(db.prepare("SELECT name, created_by FROM games").get()).toMatchObject({ name: "Existing game", created_by: null });
     db.exec("INSERT INTO proposals (id, group_id, user_id, area, payload, created_at) VALUES ('p', 'g', 'u', 'games', '{}', 't')");
     expect(db.prepare("SELECT status FROM proposals").get()).toMatchObject({ status: "pending" });

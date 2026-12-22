@@ -8,7 +8,7 @@ import { groupQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/_authenticated/g/$groupId")({
   loader: ({ context, params }) => context.queryClient.ensureQueryData(groupQuery(params.groupId)),
-  head: ({ loaderData }) => pageHead(loaderData?.group.name ?? "Group", "Events, games, servers, polls and members of this group."),
+  head: ({ loaderData }) => pageHead(loaderData?.group.name ?? "Group", "Events, games, servers, files, polls and members of this group."),
   errorComponent: () => (
     <Empty title="You can't open this group">
       <p>It may not exist, or you are not a member.</p>
@@ -52,6 +52,7 @@ function GroupLayout() {
         <Link to="/g/$groupId" params={params} activeOptions={{ exact: true }} className={tab}>Events</Link>
         <Link to="/g/$groupId/games" params={params} className={tab}>Games<Waiting n={data.waiting.games} /></Link>
         <Link to="/g/$groupId/servers" params={params} className={tab}>Servers<Waiting n={data.waiting.servers} /></Link>
+        <Link to="/g/$groupId/files" params={params} className={tab}>Files<Waiting n={data.waiting.files} /></Link>
         <Link to="/g/$groupId/polls" params={params} className={tab}>Polls<Waiting n={data.waiting.polls} /></Link>
         <Link to="/g/$groupId/members" params={params} className={tab}>Members<Waiting n={data.waiting.invites} /></Link>
       </nav>

@@ -1,4 +1,5 @@
 // Decides when and to whom messages go; mail.server.ts handles delivery.
+import { sweepFiles } from "./files.server";
 import { all, now, one, run } from "./db.server";
 import { personalLink } from "./auth.server";
 import { sendMail } from "./mail.server";
@@ -116,8 +117,8 @@ function unsent(kind: string, refId: string, people: Person[]): Person[] {
 }
 
 /** Automatic reminders, each sent at most once per person. */
-const areaPath: Record<Area, string> = { polls: "polls", games: "games", servers: "servers", invites: "members" };
-const areaNoun: Record<Area, string> = { polls: "a poll", games: "a game", servers: "a server", invites: "an invitation" };
+const areaPath: Record<Area, string> = { polls: "polls", games: "games", servers: "servers", files: "files", invites: "members" };
+const areaNoun: Record<Area, string> = { polls: "a poll", games: "a game", servers: "a server", files: "a file", invites: "an invitation" };
 
 /** Tells the organizers that something a member added is waiting for their approval. */
 export async function notifyProposal(groupId: string, proposer: { id: string; name: string }, area: Area, title: string) {
@@ -177,6 +178,8 @@ export async function runAutomation() {
       text: `Hi ${u.name},\n\nVoting closes ${when(p.closes_at ?? t)}.\n\n${p.question}\n\nCast your vote:\n${personalLink(u.id, pollPath(p))}`,
     }));
   }
+  // Stored files nothing refers to any more.
+  sweepFiles();
 }
 
 let timer: ReturnType<typeof setInterval> | undefined;

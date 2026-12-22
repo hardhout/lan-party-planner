@@ -6,6 +6,8 @@ import { all, now, one, run, uid } from "./db.server";
 import { baseUrl, newToken, requireMember, type Role, type User } from "./auth.server";
 import { sendMail } from "./mail.server";
 import { announcePoll, notifyProposal } from "./notify.server";
+import { formatBytes } from "./file-fields";
+import { blobExists, isBlob, proposalBlob, removeBlob } from "./files.server";
 import { buyDownloadLink } from "./game-fields";
 import { SERVER_REACH, SERVER_STATUSES, serverAddress, statusLabel } from "./server-fields";
 import { asMode, contribution, type Area, type Outcome, type Permissions } from "./permissions";
@@ -31,6 +33,12 @@ export const pollInput = z.object({
   options: z.array(z.string().trim().min(1).max(120)).min(2).max(40), notify: z.boolean(),
 });
 export const inviteInput = z.object({ groupId: id, email: z.string().trim().toLowerCase().email().max(200) });
+/** A file that is already on disk under `blob`; the upload route writes it there before anything is saved here. */
+export const fileInput = z.object({
+  groupId: id, name: z.string().trim().min(1).max(200), note: text(500),
+  size: z.number().int().min(1), blob: z.string().refine(isBlob),
+});
+export type FileInput = z.infer<typeof fileInput>;
 export type GameInput = z.infer<typeof gameInput>;
 export type ServerInput = z.infer<typeof serverInput>;
 export type PollInput = z.infer<typeof pollInput>;
@@ -41,12 +49,12 @@ export const REFUSED = "Only a group organizer can do this.";
 const MAX_WAITING = 30;
 
 export function permissionsOf(groupId: string): Permissions {
-  const row = one<{ member_polls: string; member_games: string; member_servers: string; member_invites: string }>(
-    "SELECT member_polls, member_games, member_servers, member_invites FROM groups WHERE id = ?", groupId,
+  const row = one<{ member_polls: string; member_games: string; member_servers: string; member_files: string; member_invites: string }>(
+    "SELECT member_polls, member_games, member_servers, member_files, member_invites FROM groups WHERE id = ?", groupId,
   );
   return {
     polls: asMode(row?.member_polls), games: asMode(row?.member_games),
-    servers: asMode(row?.member_servers), invites: asMode(row?.member_invites),
+    servers: asMode(row?.member_servers), files: asMode(row?.member_files), invites: asMode(row?.member_invites),
   };
 }
 
@@ -166,6 +174,16 @@ export async function applyInvite(data: InviteInput, inviter: Actor): Promise<{ 
   return { link, emailed: status === "sent" };
 }
 
+export function applyFile(data: FileInput, userId: string): string {
+  if (!blobExists(data.blob)) throw new Error("That file is no longer stored here. Ask for it to be uploaded again.");
+  const fid = uid();
+  run(
+    "INSERT INTO files (id, group_id, name, note, size, blob, token, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    fid, data.groupId, data.name, data.note, data.size, data.blob, newToken(), userId, now(),
+  );
+  return fid;
+}
+
 /** Keeps what a member sent until an organizer approves or declines it, and tells the organizers. */
 export async function propose(groupId: string, user: Actor, area: Area, targetId: string | null, payload: unknown, title: string) {
   // A newer change to the same thing replaces the one still waiting.
@@ -198,6 +216,7 @@ export async function applyProposal(p: ProposalRow): Promise<void> {
   if (p.area === "games") applyGame(gameInput.parse(raw), proposer.id);
   else if (p.area === "servers") applyServer({ ...serverInput.parse(raw), hidden: false }, proposer.id);
   else if (p.area === "polls") await applyPoll(pollInput.parse(raw), proposer.id);
+  else if (p.area === "files") applyFile(fileInput.parse(raw), proposer.id);
   else await applyInvite(inviteInput.parse(raw), proposer);
 }
 
@@ -251,12 +270,17 @@ export function describeProposal(p: ProposalRow): { title: string; details: [str
       ]),
     };
   }
+  if (p.area === "files") {
+    const f = fileInput.safeParse(raw);
+    if (!f.success) return { title: "Unreadable suggestion", details: [] };
+    return { title: f.data.name, details: rows([["Size", formatBytes(f.data.size)], ["Note", f.data.note]]) };
+  }
   const i = inviteInput.safeParse(raw);
   return { title: i.success ? i.data.email : "Unreadable suggestion", details: [] };
 }
 
 export const pendingByArea = (groupId: string): Record<Area, number> => {
-  const out: Record<Area, number> = { polls: 0, games: 0, servers: 0, invites: 0 };
+  const out: Record<Area, number> = { polls: 0, games: 0, servers: 0, files: 0, invites: 0 };
   const rows = all<{ area: Area; n: number }>(
     `SELECT p.area, COUNT(*) AS n FROM proposals p JOIN memberships m ON m.group_id = p.group_id AND m.user_id = p.user_id
      WHERE p.group_id = ? AND p.status = 'pending' GROUP BY p.area`,
@@ -265,3 +289,13 @@ export const pendingByArea = (groupId: string): Record<Area, number> => {
   for (const r of rows) if (r.area in out) out[r.area] = r.n;
   return out;
 };
+
+/** Removes what a member sent (one suggestion, or all of theirs in a group) together with any file uploaded for it. */
+export function deleteProposals(groupId: string, userId: string, proposalId: string | null = null): void {
+  const rows = all<{ area: string; payload: string }>(
+    "SELECT area, payload FROM proposals WHERE group_id = ? AND user_id = ? AND (? IS NULL OR id = ?)",
+    groupId, userId, proposalId, proposalId,
+  );
+  for (const r of rows) removeBlob(proposalBlob(r));
+  run("DELETE FROM proposals WHERE group_id = ? AND user_id = ? AND (? IS NULL OR id = ?)", groupId, userId, proposalId, proposalId);
+}

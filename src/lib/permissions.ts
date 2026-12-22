@@ -1,6 +1,6 @@
 // What group members may add themselves, as set per group by its organizers. Pure and covered by tests.
 
-export const AREAS = ["polls", "games", "servers", "invites"] as const;
+export const AREAS = ["polls", "games", "servers", "files", "invites"] as const;
 export type Area = (typeof AREAS)[number];
 
 /** "off": organizers only. "review": members may, but an organizer approves first. "open": members may, straight away. */
@@ -9,11 +9,12 @@ export type Mode = (typeof MODES)[number];
 export type Permissions = Record<Area, Mode>;
 export type GroupRole = "organizer" | "member";
 
-export const areaLabel: Record<Area, string> = { polls: "Polls", games: "Games", servers: "Servers", invites: "Invitations" };
+export const areaLabel: Record<Area, string> = { polls: "Polls", games: "Games", servers: "Servers", files: "Files", invites: "Invitations" };
 export const areaHint: Record<Area, string> = {
   polls: "Start a poll for the group.",
   games: "Add games to the library.",
   servers: "Add their own game servers by address.",
+  files: "Upload files for the group. Anyone with a file's link can download it, so not for anything private or sensitive.",
   invites: "Invite new people by email.",
 };
 export const modeLabel: Record<Mode, string> = {
