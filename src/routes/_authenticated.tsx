@@ -73,7 +73,8 @@ function Shell() {
       <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
         <Outlet />
       </div>
-      <footer className="mx-auto flex w-full max-w-5xl justify-end px-4 pb-6 text-xs text-muted-foreground">
+      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-4 pb-6 text-xs text-muted-foreground">
+        <span>This app uses one essential cookie only to keep you signed in.</span>
         <AppVersion />
       </footer>
     </div>

@@ -102,6 +102,12 @@ the bottom of signed-in pages. The image also records the source commit in its
 container metadata. Local builds show **Development build** unless you pass
 `--build-arg APP_VERSION=<version>` to Docker.
 
+## Cookies
+
+LAN Party Planner sets one HTTP-only session cookie (`lpp_session`) strictly to
+keep signed-in visitors authenticated. It uses no analytics, tracking, or
+third-party cookies.
+
 ## Configuration
 
 Email and the app's web address can be set in the app (**Installation

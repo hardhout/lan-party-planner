@@ -58,7 +58,10 @@ export function AuthShell({ title, lead, children }: { title: string; lead?: Rea
           {lead ? <p className="mt-2 text-sm text-muted-foreground">{lead}</p> : null}
           <div className="mt-6">{children}</div>
         </div>
-        <AppVersion className="mt-4 block text-center text-xs text-muted-foreground" />
+        <p className="mt-4 text-center text-xs text-muted-foreground">
+          This app uses one essential cookie only to keep you signed in. No tracking or third-party cookies.
+        </p>
+        <AppVersion className="mt-1.5 block text-center text-xs text-muted-foreground" />
       </div>
     </main>
   );
