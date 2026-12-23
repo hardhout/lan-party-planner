@@ -19,6 +19,12 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedGroupsRouteImport } from './routes/_authenticated/groups'
 import { Route as FTokenRouteImport } from './routes/f.$token'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
+import { Route as AuthenticatedAdminEmailsRouteImport } from './routes/_authenticated/admin.emails'
+import { Route as AuthenticatedAdminFilesRouteImport } from './routes/_authenticated/admin.files'
+import { Route as AuthenticatedAdminGamesRouteImport } from './routes/_authenticated/admin.games'
+import { Route as AuthenticatedAdminGroupsRouteImport } from './routes/_authenticated/admin.groups'
+import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin.settings'
 import { Route as AuthenticatedGGroupIdRouteImport } from './routes/_authenticated/g.$groupId'
 import { Route as ApiFilesUploadRouteImport } from './routes/api/files.upload'
 import { Route as AuthenticatedGGroupIdIndexRouteImport } from './routes/_authenticated/g.$groupId.index'
@@ -79,6 +85,39 @@ const InviteTokenRoute = InviteTokenRouteImport.update({
   path: '/invite/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminEmailsRoute =
+  AuthenticatedAdminEmailsRouteImport.update({
+    id: '/emails',
+    path: '/emails',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminFilesRoute = AuthenticatedAdminFilesRouteImport.update({
+  id: '/files',
+  path: '/files',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminGamesRoute = AuthenticatedAdminGamesRouteImport.update({
+  id: '/games',
+  path: '/games',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminGroupsRoute =
+  AuthenticatedAdminGroupsRouteImport.update({
+    id: '/groups',
+    path: '/groups',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminSettingsRoute =
+  AuthenticatedAdminSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedGGroupIdRoute = AuthenticatedGGroupIdRouteImport.update({
   id: '/g/$groupId',
   path: '/g/$groupId',
@@ -144,12 +183,18 @@ export interface FileRoutesByFullPath {
   '/link': typeof LinkRoute
   '/setup': typeof SetupRoute
   '/account': typeof AuthenticatedAccountRoute
-  '/admin': typeof AuthenticatedAdminRoute
+  '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/groups': typeof AuthenticatedGroupsRoute
   '/f/$token': typeof FTokenRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/admin/emails': typeof AuthenticatedAdminEmailsRoute
+  '/admin/files': typeof AuthenticatedAdminFilesRoute
+  '/admin/games': typeof AuthenticatedAdminGamesRoute
+  '/admin/groups': typeof AuthenticatedAdminGroupsRoute
+  '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/g/$groupId': typeof AuthenticatedGGroupIdRouteWithChildren
   '/api/files/upload': typeof ApiFilesUploadRoute
+  '/admin/': typeof AuthenticatedAdminIndexRoute
   '/g/$groupId/files': typeof AuthenticatedGGroupIdFilesRoute
   '/g/$groupId/games': typeof AuthenticatedGGroupIdGamesRoute
   '/g/$groupId/members': typeof AuthenticatedGGroupIdMembersRoute
@@ -165,11 +210,16 @@ export interface FileRoutesByTo {
   '/link': typeof LinkRoute
   '/setup': typeof SetupRoute
   '/account': typeof AuthenticatedAccountRoute
-  '/admin': typeof AuthenticatedAdminRoute
   '/groups': typeof AuthenticatedGroupsRoute
   '/f/$token': typeof FTokenRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/admin/emails': typeof AuthenticatedAdminEmailsRoute
+  '/admin/files': typeof AuthenticatedAdminFilesRoute
+  '/admin/games': typeof AuthenticatedAdminGamesRoute
+  '/admin/groups': typeof AuthenticatedAdminGroupsRoute
+  '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/api/files/upload': typeof ApiFilesUploadRoute
+  '/admin': typeof AuthenticatedAdminIndexRoute
   '/g/$groupId/files': typeof AuthenticatedGGroupIdFilesRoute
   '/g/$groupId/games': typeof AuthenticatedGGroupIdGamesRoute
   '/g/$groupId/members': typeof AuthenticatedGGroupIdMembersRoute
@@ -187,12 +237,18 @@ export interface FileRoutesById {
   '/link': typeof LinkRoute
   '/setup': typeof SetupRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
-  '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/groups': typeof AuthenticatedGroupsRoute
   '/f/$token': typeof FTokenRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/_authenticated/admin/emails': typeof AuthenticatedAdminEmailsRoute
+  '/_authenticated/admin/files': typeof AuthenticatedAdminFilesRoute
+  '/_authenticated/admin/games': typeof AuthenticatedAdminGamesRoute
+  '/_authenticated/admin/groups': typeof AuthenticatedAdminGroupsRoute
+  '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/_authenticated/g/$groupId': typeof AuthenticatedGGroupIdRouteWithChildren
   '/api/files/upload': typeof ApiFilesUploadRoute
+  '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/g/$groupId/files': typeof AuthenticatedGGroupIdFilesRoute
   '/_authenticated/g/$groupId/games': typeof AuthenticatedGGroupIdGamesRoute
   '/_authenticated/g/$groupId/members': typeof AuthenticatedGGroupIdMembersRoute
@@ -214,8 +270,14 @@ export interface FileRouteTypes {
     | '/groups'
     | '/f/$token'
     | '/invite/$token'
+    | '/admin/emails'
+    | '/admin/files'
+    | '/admin/games'
+    | '/admin/groups'
+    | '/admin/settings'
     | '/g/$groupId'
     | '/api/files/upload'
+    | '/admin/'
     | '/g/$groupId/files'
     | '/g/$groupId/games'
     | '/g/$groupId/members'
@@ -231,11 +293,16 @@ export interface FileRouteTypes {
     | '/link'
     | '/setup'
     | '/account'
-    | '/admin'
     | '/groups'
     | '/f/$token'
     | '/invite/$token'
+    | '/admin/emails'
+    | '/admin/files'
+    | '/admin/games'
+    | '/admin/groups'
+    | '/admin/settings'
     | '/api/files/upload'
+    | '/admin'
     | '/g/$groupId/files'
     | '/g/$groupId/games'
     | '/g/$groupId/members'
@@ -256,8 +323,14 @@ export interface FileRouteTypes {
     | '/_authenticated/groups'
     | '/f/$token'
     | '/invite/$token'
+    | '/_authenticated/admin/emails'
+    | '/_authenticated/admin/files'
+    | '/_authenticated/admin/games'
+    | '/_authenticated/admin/groups'
+    | '/_authenticated/admin/settings'
     | '/_authenticated/g/$groupId'
     | '/api/files/upload'
+    | '/_authenticated/admin/'
     | '/_authenticated/g/$groupId/files'
     | '/_authenticated/g/$groupId/games'
     | '/_authenticated/g/$groupId/members'
@@ -351,6 +424,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InviteTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin/': {
+      id: '/_authenticated/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/emails': {
+      id: '/_authenticated/admin/emails'
+      path: '/emails'
+      fullPath: '/admin/emails'
+      preLoaderRoute: typeof AuthenticatedAdminEmailsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/files': {
+      id: '/_authenticated/admin/files'
+      path: '/files'
+      fullPath: '/admin/files'
+      preLoaderRoute: typeof AuthenticatedAdminFilesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/games': {
+      id: '/_authenticated/admin/games'
+      path: '/games'
+      fullPath: '/admin/games'
+      preLoaderRoute: typeof AuthenticatedAdminGamesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/groups': {
+      id: '/_authenticated/admin/groups'
+      path: '/groups'
+      fullPath: '/admin/groups'
+      preLoaderRoute: typeof AuthenticatedAdminGroupsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/settings': {
+      id: '/_authenticated/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AuthenticatedAdminSettingsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/g/$groupId': {
       id: '/_authenticated/g/$groupId'
       path: '/g/$groupId'
@@ -424,6 +539,27 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminEmailsRoute: typeof AuthenticatedAdminEmailsRoute
+  AuthenticatedAdminFilesRoute: typeof AuthenticatedAdminFilesRoute
+  AuthenticatedAdminGamesRoute: typeof AuthenticatedAdminGamesRoute
+  AuthenticatedAdminGroupsRoute: typeof AuthenticatedAdminGroupsRoute
+  AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
+  AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
+}
+
+const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminEmailsRoute: AuthenticatedAdminEmailsRoute,
+  AuthenticatedAdminFilesRoute: AuthenticatedAdminFilesRoute,
+  AuthenticatedAdminGamesRoute: AuthenticatedAdminGamesRoute,
+  AuthenticatedAdminGroupsRoute: AuthenticatedAdminGroupsRoute,
+  AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
+  AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
+}
+
+const AuthenticatedAdminRouteWithChildren =
+  AuthenticatedAdminRoute._addFileChildren(AuthenticatedAdminRouteChildren)
+
 interface AuthenticatedGGroupIdRouteChildren {
   AuthenticatedGGroupIdFilesRoute: typeof AuthenticatedGGroupIdFilesRoute
   AuthenticatedGGroupIdGamesRoute: typeof AuthenticatedGGroupIdGamesRoute
@@ -454,14 +590,14 @@ const AuthenticatedGGroupIdRouteWithChildren =
 
 interface AuthenticatedRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
-  AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedGroupsRoute: typeof AuthenticatedGroupsRoute
   AuthenticatedGGroupIdRoute: typeof AuthenticatedGGroupIdRouteWithChildren
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
-  AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedGroupsRoute: AuthenticatedGroupsRoute,
   AuthenticatedGGroupIdRoute: AuthenticatedGGroupIdRouteWithChildren,
 }

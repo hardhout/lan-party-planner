@@ -46,7 +46,7 @@ Upload, **Add from library** lists what other groups already shared, so a second
 with one click instead of uploading it again; the upload form also warns when a file with the same name and
 size is already there. Whoever may add files in a group can see the name, size and description of every
 library file. Removing a file takes it off that group's page only; it is deleted, and its link ends, once the
-last group has removed it. The installation admin sees the whole library under Installation settings and can
+last group has removed it. The installation admin sees the whole library under **Administration → Files** and can
 delete a file for every group.
 
 A file's description is shared by all groups that list it. It can be changed afterwards, by organizers and by the member who uploaded it (with the
@@ -66,10 +66,10 @@ is provided without warranty. Third-party dependencies retain their own licenses
 ## Features
 
 - **Groups**: one installation serves several separate groups, each with its own members, events, games and polls.
-- **Installation admin**: the first account sees every group under Installation settings and can join any of them as an organizer (and then shows in its member list). Group organizers have no access to Installation settings.
+- **Installation admin**: the first account sees every group under **Administration → Groups** and can join any of them as an organizer (and then shows in its member list). Group organizers have no access to Administration.
 - **Invitation only**: organizers invite people by email; there is no open sign-up. A new person sets up their account from the invitation; someone who already has an account signs in first and then joins.
 - **Events**: in person, online or both, with yes / maybe / no answers and an optional answer deadline.
-- **Games library**: a permanent collection per group, with install notes; events pick games from it. Games filled in from Steam stay with their group. Custom games (not from Steam) are stored once and shared: another group adds one with **Add from library** instead of typing it in again, and every group shows the same details. Only the person who added a custom game and the installation admin can change it; the admin does that, and marks existing games as custom, under Installation settings. Removing a custom game takes it off that group only; it is deleted once no group lists it.
+- **Games library**: a permanent collection per group, with install notes; events pick games from it. Games filled in from Steam stay with their group. Custom games (not from Steam) are stored once and shared: another group adds one with **Add from library** instead of typing it in again, and every group shows the same details. Only the person who added a custom game and the installation admin can change it; the admin does that, and marks existing games as custom, under **Administration → Games**. Removing a custom game takes it off that group only; it is deleted once no group lists it.
 - **Files**: share game installers, patches and maps with a download link per file; stored once and shared between groups. Not for private or sensitive data, and no malware.
 - **Polls**: pick one, pick several, or rate every choice (definitely / would join / not interested).
 - **Email**: invitations, vote requests and reminders with a personal link that signs the recipient in.
@@ -130,10 +130,16 @@ LAN Party Planner sets one HTTP-only session cookie (`lpp_session`) strictly to
 keep signed-in visitors authenticated. It uses no analytics, tracking, or
 third-party cookies.
 
+## Administration
+
+The first account can open **Administration** from the account menu. The overview links to separate
+**Settings**, **Groups**, **Games**, **Files**, and **Email history** screens. Access stays limited
+to the installation admin; being a group organizer does not grant access. The existing `/admin`
+address opens the overview.
+
 ## Configuration
 
-Email and the app's web address can be set in the app (**Installation
-settings**, admin only) or with environment variables. Settings saved in the
+Email and the app's web address can be set in the app (**Administration → Settings**, admin only) or with environment variables. Settings saved in the
 app win over environment variables for email.
 
 | Variable | Purpose | Default |

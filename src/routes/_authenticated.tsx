@@ -50,7 +50,7 @@ function Shell() {
               {user.isAdmin ? (
                 <DropdownMenuItem asChild>
                   <Link to="/admin">
-                    <Settings className="h-4 w-4" aria-hidden /> Installation settings
+                    <Settings className="h-4 w-4" aria-hidden /> Administration
                   </Link>
                 </DropdownMenuItem>
               ) : null}

@@ -1,0 +1,100 @@
+import { AdminError, AdminNotFound } from "@/components/app/admin-boundaries";
+import { createFileRoute } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { Field, str } from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { useAction } from "@/hooks/use-action";
+import { saveSettings, sendTestEmail } from "@/lib/admin.functions";
+import { pageHead } from "@/lib/head";
+import { adminQuery } from "@/lib/queries";
+
+export const Route = createFileRoute("/_authenticated/admin/settings")({
+  loader: ({ context }) => context.queryClient.ensureQueryData(adminQuery),
+  head: () => pageHead("Settings", "Web address and email delivery for LAN Party Planner."),
+  errorComponent: AdminError,
+  notFoundComponent: AdminNotFound,
+  component: AdminPage,
+});
+
+function AdminPage() {
+  const { data } = useSuspenseQuery(adminQuery);
+  const callSave = useServerFn(saveSettings);
+  const callTest = useServerFn(sendTestEmail);
+  type Input = NonNullable<Parameters<typeof callSave>[0]>["data"];
+  const save = useAction((d: Input) => callSave({ data: d }), { success: "Settings saved." });
+  const test = useAction(() => callTest(), {
+    success: (r) => (r.status === "sent" ? "Test email sent. Check your inbox." : undefined),
+    onDone: (r) => {
+      if (r.status !== "sent") alertFailed(r.status);
+    },
+  });
+  const s = data.smtp;
+  return (
+    <section className="min-w-0">
+      <h2 className="text-2xl font-semibold">Settings</h2>
+      {!s ? (
+        <p className="mt-4 rounded-md border border-warn/40 bg-warn/10 p-3 text-sm">
+          Email is not set up yet. Invitations and reminders are recorded in Email history but not delivered; you can still copy
+          invitation links from a group's Members page.
+        </p>
+      ) : null}
+
+      <form
+        className="mt-6 grid gap-4 rounded-lg border border-border bg-card p-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          save.mutate({
+            baseUrl: str(f.get("baseUrl")), host: str(f.get("host")), port: Number(str(f.get("port")) || 587),
+            secure: f.get("secure") === "on", user: str(f.get("user")), pass: str(f.get("pass")), from: str(f.get("from")),
+          });
+        }}
+      >
+        <h2 className="text-lg font-semibold">Address of this app</h2>
+        <Field label="Web address" hint={`Used for links in emails. Currently: ${data.effectiveBaseUrl}`}>
+          <Input name="baseUrl" placeholder="https://lan.example.com" defaultValue={data.savedBaseUrl} />
+        </Field>
+        <h2 className="mt-2 text-lg font-semibold">Email sending (SMTP)</h2>
+        <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+          <Field label="Server">
+            <Input name="host" placeholder="smtp.example.com" defaultValue={s?.host ?? ""} />
+          </Field>
+          <Field label="Port">
+            <Input name="port" type="number" min={1} max={65535} defaultValue={s?.port ?? 587} />
+          </Field>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox name="secure" defaultChecked={s?.secure ?? false} /> Use an encrypted connection from the start (port 465)
+        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Username">
+            <Input name="user" autoComplete="off" defaultValue={s?.user ?? ""} />
+          </Field>
+          <Field label="Password" hint={s?.hasPassword ? "Saved. Leave empty to keep it." : "Leave empty if your server needs none."}>
+            <Input name="pass" type="password" autoComplete="new-password" />
+          </Field>
+        </div>
+        <Field label="Sender" hint='For example: LAN Party Planner <lan@example.com>'>
+          <Input name="from" defaultValue={s?.from ?? ""} />
+        </Field>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={save.isPending}>
+            {save.isPending ? "Saving…" : "Save settings"}
+          </Button>
+          <Button type="button" variant="outline" disabled={!s || test.isPending} onClick={() => test.mutate(undefined)}>
+            {test.isPending ? "Sending…" : "Send me a test email"}
+          </Button>
+        </div>
+      </form>
+
+    </section>
+  );
+}
+
+function alertFailed(status: string) {
+  toast.error(status === "failed" ? "The email could not be sent. See the reason under Recent emails." : "Email is not set up yet.");
+}

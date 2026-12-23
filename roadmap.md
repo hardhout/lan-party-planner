@@ -31,3 +31,6 @@ Admin groups overview (done): Installation settings lists every group; the admin
 Shared games library (done): custom games (not from Steam) are stored once for the whole installation and groups add
 them from the library; only whoever added one and the server admin can edit it; the admin marks existing games as custom
 in Installation settings. Games from Steam stay per group.
+
+Admin module (done): separate overview, settings, groups, games, files and email history screens;
+keep existing actions and installation-admin-only access.
