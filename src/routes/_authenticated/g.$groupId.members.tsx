@@ -1,18 +1,20 @@
+import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, Send } from "lucide-react";
+import { Copy, Send, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, Field, str, When } from "@/components/app/bits";
 import { MemberPermissions, Proposals, SENT_FOR_APPROVAL } from "@/components/app/proposals";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useAction } from "@/hooks/use-action";
-import { inviteMember, removeMember, revokeInvite, setMemberRole } from "@/lib/groups.functions";
+import { addKnownPeople, inviteMember, removeMember, revokeInvite, setMemberRole } from "@/lib/groups.functions";
 import { pageHead } from "@/lib/head";
 import { contribution } from "@/lib/permissions";
-import { groupQuery } from "@/lib/queries";
+import { groupQuery, knownPeopleQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/_authenticated/g/$groupId/members")({
   loader: ({ context, params }) => context.queryClient.ensureQueryData(groupQuery(params.groupId)),
@@ -57,7 +59,7 @@ function Members() {
       {canInvite ? (
         <div>
           <h2 className="text-xl font-semibold">Invite someone</h2>
-          <p className="mt-1 text-sm text-muted-foreground">People can only join with an invitation. It stays valid for 14 days.</p>
+          <p className="mt-1 text-sm text-muted-foreground">New people join with an invitation, which stays valid for 14 days. People from your other groups can be added straight away below.</p>
           <form
             className="mt-4 flex flex-wrap items-end gap-3"
             onSubmit={(e) => {
@@ -75,6 +77,7 @@ function Members() {
               <Send className="h-4 w-4" aria-hidden /> {invite.isPending ? "Inviting…" : "Send invitation"}
             </Button>
           </form>
+          <KnownPeople groupId={groupId} needsApproval={!organizer && data.permissions.invites === "review"} />
           <div className="mt-5 empty:hidden"><Proposals groupId={groupId} area="invites" /></div>
           {data.invitations.length > 0 ? (
             <ul className="mt-5 divide-y divide-border rounded-lg border border-border bg-card">
@@ -146,5 +149,47 @@ function Members() {
       </div>
       {organizer ? <MemberPermissions groupId={groupId} permissions={data.permissions} /> : null}
     </section>
+  );
+}
+
+/** People the signed-in person already shares another group with: they are added at once, without an invitation. */
+function KnownPeople({ groupId, needsApproval }: { groupId: string; needsApproval: boolean }) {
+  const { data: people } = useQuery(knownPeopleQuery(groupId));
+  const [picked, setPicked] = useState<string[]>([]);
+  const call = useServerFn(addKnownPeople);
+  const chosen = picked.filter((id) => people?.some((p) => p.id === id));
+  const add = useAction(() => call({ data: { groupId, userIds: chosen } }), {
+    success: (r) => (r.pending ? SENT_FOR_APPROVAL : `${r.added} ${r.added === 1 ? "person" : "people"} added to this group.`),
+    onDone: () => setPicked([]),
+  });
+  if (!people || people.length === 0) return null;
+  return (
+    <div className="mt-6 rounded-lg border border-border bg-card p-4">
+      <h3 className="text-lg font-semibold">People from your other groups</h3>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {needsApproval
+          ? "Tick who should join. Once an organizer approves, they become members straight away and are told by email."
+          : "Tick who should join. They become members straight away, without an invitation, and are told by email."}
+      </p>
+      <ul className="mt-3 grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">
+        {people.map((p) => (
+          <li key={p.id}>
+            <label className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-md border border-border p-3 text-sm">
+              <Checkbox
+                checked={picked.includes(p.id)}
+                onCheckedChange={(c) => setPicked((ids) => (c === true ? [...ids, p.id] : ids.filter((x) => x !== p.id)))}
+              />
+              <span className="min-w-0">
+                <span className="block truncate font-medium">{p.name}</span>
+                <span className="block truncate text-xs text-muted-foreground" title={p.groups}>In {p.groups}</span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <Button className="mt-3" disabled={chosen.length === 0 || add.isPending} onClick={() => add.mutate(undefined)}>
+        <UserPlus className="h-4 w-4" aria-hidden /> {add.isPending ? "Adding…" : chosen.length > 0 ? `Add ${chosen.length} to this group` : "Add to this group"}
+      </Button>
+    </div>
   );
 }

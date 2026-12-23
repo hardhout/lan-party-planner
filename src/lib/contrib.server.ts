@@ -5,12 +5,13 @@ import { z } from "zod";
 import { all, now, one, run, uid } from "./db.server";
 import { baseUrl, newToken, requireMember, type Role, type User } from "./auth.server";
 import { sendMail } from "./mail.server";
-import { announcePoll, notifyProposal } from "./notify.server";
+import { announcePoll, notifyAdded, notifyProposal } from "./notify.server";
+import { addKnownPerson } from "./groups.server";
 import { fileName, fileNote, formatBytes } from "./file-fields";
 import { isBlob, proposalBlob, removeBlob } from "./files.server";
 import { addFile, groupFile, linkFile, setFileNote } from "./library.server";
-import { addGame, groupGame, linkGame, setGameDetails } from "./game-library.server";
-import { buyDownloadLink } from "./game-fields";
+import { addGame, gameFileCount, groupGame, linkGame, setGameDetails, setGameFiles, usableFiles } from "./game-library.server";
+import { buyDownloadLink, genreList, LINK_REQUIRED, linkMissing, maxPlayers } from "./game-fields";
 import { SERVER_REACH, SERVER_STATUSES, serverAddress, statusLabel } from "./server-fields";
 import { asMode, contribution, type Area, type Outcome, type Permissions } from "./permissions";
 
@@ -21,14 +22,18 @@ const num = z.number().int().min(0).max(9999).nullable();
 /** What a game's card shows; the same fields whichever group, or the admin, saves them. */
 export const gameDetails = z.object({
   name: z.string().trim().min(1).max(120), description: text(2000),
-  genre: text(60), releaseYear: num, minPlayers: num, maxPlayers: num, multiplayerType: text(60),
+  genre: genreList, releaseYear: num, minPlayers: num, maxPlayers, multiplayerType: text(60),
   platform: text(60), installNotes: text(4000), buyDownloadUrl: buyDownloadLink.default(""),
   needsNetwork: z.boolean().default(false),
 });
-/** `custom` (not from Steam) counts only for a new game: it then joins the shared library of this installation. */
-export const gameInput = gameDetails.extend({ groupId: id, id: id.optional(), custom: z.boolean().default(false) });
-/** A custom game that is already in the installation's library, to be listed in one more group. */
-export const gameLinkInput = z.object({ groupId: id, gameId: id });
+const fileIds = z.array(id).max(30).default([]);
+/**
+ * `custom` (not from Steam) counts only for a new game: other groups on this installation can then add it too.
+ * `fileIds` are the shared files that belong to a custom game.
+ */
+export const gameInput = gameDetails.extend({ groupId: id, id: id.optional(), custom: z.boolean().default(false), fileIds });
+/** A custom game that already exists on this installation, to be listed in one more group, with the files of it to bring along. */
+export const gameLinkInput = z.object({ groupId: id, gameId: id, fileIds });
 export type GameLinkInput = z.infer<typeof gameLinkInput>;
 export const serverInput = z.object({
   groupId: id, id: id.optional(), name: z.string().trim().min(1).max(120), gameId: id.nullable(),
@@ -53,6 +58,9 @@ export const fileLinkInput = z.object({ groupId: id, fileId: id });
 export type FileLinkInput = z.infer<typeof fileLinkInput>;
 export type FileInput = z.infer<typeof fileInput>;
 export type FileNoteInput = z.infer<typeof fileNoteInput>;
+/** Someone the sender shares another group with, to be made a member without an invitation. */
+export const knownInput = z.object({ groupId: id, userId: id });
+export type KnownInput = z.infer<typeof knownInput>;
 export type GameInput = z.infer<typeof gameInput>;
 export type ServerInput = z.infer<typeof serverInput>;
 export type PollInput = z.infer<typeof pollInput>;
@@ -89,11 +97,24 @@ export function serverOwner(groupId: string, serverId: string): string | null {
 }
 
 export function applyGame(data: GameInput, userId: string): string {
-  if (!data.id) return addGame(data, userId);
-  if (!groupGame(data.groupId, data.id)) throw new Error("That game no longer exists.");
-  return setGameDetails(data.id, data);
+  const existing = data.id ? groupGame(data.groupId, data.id) : undefined;
+  if (data.id && !existing) throw new Error("That game no longer exists.");
+  const custom = existing ? existing.custom === 1 : data.custom;
+  const files = usableFiles(data.id ?? null, data.groupId, custom, data.fileIds);
+  if (linkMissing(data.buyDownloadUrl, files.length)) throw new Error(LINK_REQUIRED);
+  const gameId = data.id ? setGameDetails(data.id, data) : addGame(data, userId);
+  if (custom) setGameFiles(gameId, files, userId);
+  return gameId;
 }
-export const applyGameLink = (data: GameLinkInput, userId: string): string => linkGame(data.groupId, data.gameId, userId);
+export const applyGameLink = (data: GameLinkInput, userId: string): string => linkGame(data.groupId, data.gameId, userId, data.fileIds);
+
+/** The admin changes a game's details from Administration; the files that belong to it stay as they are. */
+export function applyLibraryGame(gameId: string, data: z.infer<typeof gameDetails>): string {
+  if (linkMissing(data.buyDownloadUrl, gameFileCount(gameId))) throw new Error(LINK_REQUIRED);
+  return setGameDetails(gameId, data);
+}
+const fileNames = (ids: string[]): string =>
+  ids.map((fileId) => one<{ name: string }>("SELECT name FROM files WHERE id = ?", fileId)?.name).filter(Boolean).join(", ");
 
 export function checkServer(data: ServerInput): void {
   if (data.gameId && !groupGame(data.groupId, data.gameId)) {
@@ -172,6 +193,11 @@ export async function applyInvite(data: InviteInput, inviter: Actor): Promise<{ 
   return { link, emailed: status === "sent" };
 }
 
+export async function applyKnown(data: KnownInput, adder: Actor): Promise<void> {
+  addKnownPerson(data.groupId, adder.id, data.userId);
+  await notifyAdded(data.groupId, data.userId, adder.name);
+}
+
 export const applyFile = (data: FileInput, userId: string): string => addFile(data, userId);
 export const applyFileLink = (data: FileLinkInput, userId: string): string => linkFile(data.groupId, data.fileId, userId);
 export const applyFileNote = (data: FileNoteInput): string => setFileNote(data.groupId, data.id, data.note);
@@ -215,6 +241,7 @@ export async function applyProposal(p: ProposalRow): Promise<void> {
   else if (p.area === "files" && p.target_id) applyFileNote(fileNoteInput.parse({ ...raw, id: p.target_id }));
   else if (p.area === "files" && "fileId" in raw) applyFileLink(fileLinkInput.parse(raw), proposer.id);
   else if (p.area === "files") applyFile(fileInput.parse(raw), proposer.id);
+  else if ("userId" in raw) await applyKnown(knownInput.parse(raw), proposer);
   else await applyInvite(inviteInput.parse(raw), proposer);
 }
 
@@ -233,8 +260,8 @@ export function describeProposal(p: ProposalRow): { title: string; details: [str
   if (p.area === "games" && !p.target_id && "gameId" in raw) {
     const l = gameLinkInput.safeParse(raw);
     const g = l.success ? one<{ name: string; genre: string; description: string }>("SELECT name, genre, description FROM games WHERE id = ? AND custom = 1", l.data.gameId) : undefined;
-    if (!g) return { title: "A game that is no longer in the shared library", details: [] };
-    return { title: g.name, details: rows([["From", "The shared custom games of this installation"], ["Genre", g.genre], ["Description", g.description]]) };
+    if (!g) return { title: "A game that no longer exists", details: [] };
+    return { title: g.name, details: rows([["From", "A custom game that already exists on this installation"], ["Genre", g.genre], ["Description", g.description], ["Files to add to this group too", l.success ? fileNames(l.data.fileIds) : ""]]) };
   }
   if (p.area === "games") {
     const g = gameInput.safeParse(raw);
@@ -246,7 +273,7 @@ export function describeProposal(p: ProposalRow): { title: string; details: [str
         ["Shared", !p.target_id && d.custom ? "Custom game: other groups on this installation can add it too" : ""],
         ["Genre", d.genre], ["Released", d.releaseYear], ["Minimum players", d.minPlayers], ["Maximum players", d.maxPlayers],
         ["Multiplayer", d.multiplayerType], ["Platform", d.platform], ["Description", d.description],
-        ["Buy or download link", d.buyDownloadUrl], ["Needs LAN over internet", d.needsNetwork ? "Yes" : ""], ["How to install", d.installNotes],
+        ["Buy or download link", d.buyDownloadUrl], ["Files to download", fileNames(d.fileIds)], ["Needs LAN over internet", d.needsNetwork ? "Yes" : ""], ["How to install", d.installNotes],
       ]),
     };
   }
@@ -285,12 +312,17 @@ export function describeProposal(p: ProposalRow): { title: string; details: [str
     const l = fileLinkInput.safeParse(raw);
     const f = l.success ? one<{ name: string; size: number; note: string }>("SELECT name, size, note FROM files WHERE id = ?", l.data.fileId) : undefined;
     if (!f) return { title: "A file that is no longer in the library", details: [] };
-    return { title: f.name, details: rows([["From", "The file library of this installation"], ["Size", formatBytes(f.size)], ["Description", f.note]]) };
+    return { title: f.name, details: rows([["From", "A file that is already stored on this installation"], ["Size", formatBytes(f.size)], ["Description", f.note]]) };
   }
   if (p.area === "files") {
     const f = fileInput.safeParse(raw);
     if (!f.success) return { title: "Unreadable suggestion", details: [] };
     return { title: f.data.name, details: rows([["Size", formatBytes(f.data.size)], ["Description", f.data.note]]) };
+  }
+  if (p.area === "invites" && "userId" in raw) {
+    const k = knownInput.safeParse(raw);
+    const person = k.success ? one<{ name: string }>("SELECT name FROM users WHERE id = ?", k.data.userId) : undefined;
+    return { title: person?.name ?? "Someone who no longer has an account", details: [["How", "Added straight away as a member, without an invitation"]] };
   }
   const i = inviteInput.safeParse(raw);
   return { title: i.success ? i.data.email : "Unreadable suggestion", details: [] };

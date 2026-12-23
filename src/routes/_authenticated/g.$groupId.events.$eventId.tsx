@@ -2,7 +2,8 @@ import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronLeft, HelpCircle, Mail, MapPin, Network, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, HelpCircle, Mail, MapPin, Network, Pencil, Plus, Trash2, X, TriangleAlert } from "lucide-react";
+import { tooManyPlayers } from "@/lib/game-fields";
 import { EventActions } from "@/components/app/event-actions";
 import { LinkedText } from "@/components/app/linked-text";
 import { Empty, When } from "@/components/app/bits";
@@ -57,6 +58,8 @@ function EventPage() {
   });
   const by = (s: Status) => data.rsvps.filter((r) => r.status === s);
   const networkName = data.networkName || "LAN over internet";
+  // Going and Maybe together: how many people a chosen game may have to take.
+  const crowd = (max: number | null) => tooManyPlayers(max, by("yes").length, by("maybe").length);
 
   return (
     <article>
@@ -151,6 +154,14 @@ function EventPage() {
                 <Link to="/g/$groupId/games" params={{ groupId }} hash={`game-${g.id}`} className="font-medium text-primary underline-offset-4 hover:underline">{g.name}</Link>
                 {g.genre ? <p className="text-sm text-muted-foreground">{g.genre}</p> : null}
                 {g.needs_network ? <Badge variant="outline" className="mt-2 border-warn/60 text-warn">Needs {networkName}</Badge> : null}
+                {crowd(g.max_players) !== null ? (
+                  <p role="note" className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-2 rounded-md border border-warn/50 p-2 text-sm text-warn">
+                    <TriangleAlert className="mt-0.5 h-4 w-4" aria-hidden />
+                    <span>
+                      Takes up to {g.max_players} players, and {crowd(g.max_players)} people are coming or might come. Not everyone can play this at the same time.
+                    </span>
+                  </p>
+                ) : null}
                 {g.install_notes ? <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{g.install_notes}</p> : null}
               </li>
             ))}

@@ -3,7 +3,9 @@ import { z } from "zod";
 import { requireMember } from "./auth.server";
 import { applyGame, applyGameLink, contributor, gameInput, gameLinkInput, permissionsOf, propose, REFUSED } from "./contrib.server";
 import { gameLibraryFor, groupGame, groupGames, unlinkGame, type GroupGame } from "./game-library.server";
-import { canRemove, gameEdit } from "./permissions";
+import { canRemove, contribution, filesWithGame, gameEdit } from "./permissions";
+import { LINK_REQUIRED, linkMissing } from "./game-fields";
+import { usableFiles } from "./game-library.server";
 import { searchSteam, steamGame } from "./steam.server";
 import type { GameInfo, GameMatch } from "./game-lookup";
 
@@ -34,6 +36,9 @@ export const saveGame = createServerFn({ method: "POST" })
     } else {
       outcome = contributor(data.groupId, "games").outcome;
     }
+    // Refused here too, so a member hears it now and not only when an organizer approves.
+    const custom = data.id ? groupGame(data.groupId, data.id)?.custom === 1 : data.custom;
+    if (linkMissing(data.buyDownloadUrl, usableFiles(data.id ?? null, data.groupId, custom, data.fileIds).length)) throw new Error(LINK_REQUIRED);
     if (outcome === "propose") {
       await propose(data.groupId, user, "games", data.id ?? null, data, data.name);
       return { id: null, pending: true };
@@ -41,7 +46,7 @@ export const saveGame = createServerFn({ method: "POST" })
     return { id: applyGame(data, user.id), pending: false };
   });
 
-/** Shared custom games other groups on this installation already added, for whoever may add games to this group. */
+/** Custom games other groups on this installation already added, offered while someone types a name in Add a game. */
 export const listGameLibrary = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ groupId: id }).parse(d))
   .handler(async ({ data }) => {
@@ -49,18 +54,21 @@ export const listGameLibrary = createServerFn({ method: "GET" })
     return gameLibraryFor(data.groupId);
   });
 
-/** Lists a shared custom game in this group too, without typing it in a second time. */
+/** Lists an existing custom game in this group too, without typing it in a second time. */
 export const addGameFromLibrary = createServerFn({ method: "POST" })
   .inputValidator((d) => gameLinkInput.parse(d))
   .handler(async ({ data }): Promise<{ pending: boolean }> => {
-    const { user, outcome } = contributor(data.groupId, "games");
+    const { user, role, outcome } = contributor(data.groupId, "games");
     const game = gameLibraryFor(data.groupId).find((g) => g.id === data.gameId);
-    if (!game) throw new Error("That game is no longer in the shared library, or this group already has it.");
+    if (!game) throw new Error("That game no longer exists, or this group already has it.");
+    // Its files come along only where this person may add files to the group.
+    const withFiles = filesWithGame(outcome, contribution(role, permissionsOf(data.groupId).files, user.id));
+    const fileIds = withFiles ? data.fileIds.filter((fileId) => game.files.some((f) => f.id === fileId)) : [];
     if (outcome === "propose") {
-      await propose(data.groupId, user, "games", null, { gameId: data.gameId }, game.name);
+      await propose(data.groupId, user, "games", null, { gameId: data.gameId, fileIds }, game.name);
       return { pending: true };
     }
-    applyGameLink(data, user.id);
+    applyGameLink({ ...data, fileIds }, user.id);
     return { pending: false };
   });
 

@@ -58,3 +58,11 @@ export function gameEdit(
   if (game.createdBy !== who.id) return "refuse";
   return contribution(who.role, mode, who.id, game.createdBy);
 }
+
+/**
+ * Whether files that belong to a shared custom game may come along when someone adds that game to their group.
+ * They do when that person may add files here straight away, or when an organizer approves both anyway.
+ */
+export function filesWithGame(game: Outcome, files: Outcome): boolean {
+  return game !== "refuse" && (files === "apply" || (game === "propose" && files === "propose"));
+}

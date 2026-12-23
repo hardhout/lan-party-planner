@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getMe, getInvite } from "./auth.functions";
-import { getGroup, listGroups } from "./groups.functions";
+import { getGroup, listGroups, listKnownPeople } from "./groups.functions";
 import { listGameLibrary, listGames } from "./games.functions";
 import { getEvent, listEvents } from "./events.functions";
 import { getPoll, listPolls } from "./polls.functions";
@@ -37,3 +37,5 @@ export const libraryQuery = (groupId: string) =>
   queryOptions({ queryKey: ["library", groupId], queryFn: () => listLibrary({ data: { groupId } }) });
 export const proposalsQuery = (groupId: string, area: Area) =>
   queryOptions({ queryKey: ["proposals", groupId, area], queryFn: () => listProposals({ data: { groupId, area } }) });
+export const knownPeopleQuery = (groupId: string) =>
+  queryOptions({ queryKey: ["known-people", groupId], queryFn: () => listKnownPeople({ data: { groupId } }) });

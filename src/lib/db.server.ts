@@ -137,6 +137,12 @@ CREATE TABLE IF NOT EXISTS group_files (
   added_by TEXT REFERENCES users(id) ON DELETE SET NULL, added_at TEXT NOT NULL,
   PRIMARY KEY (group_id, file_id)
 );
+CREATE TABLE IF NOT EXISTS game_files (
+  game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  added_by TEXT REFERENCES users(id) ON DELETE SET NULL, added_at TEXT NOT NULL,
+  PRIMARY KEY (game_id, file_id)
+);
 CREATE TABLE IF NOT EXISTS group_games (
   group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
   game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,

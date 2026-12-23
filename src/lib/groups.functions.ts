@@ -2,7 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { all, now, one, run, uid } from "./db.server";
 import { baseUrl, requireMember, requireOrganizer, requireUser } from "./auth.server";
-import { applyInvite, checkInvite, contributor, deleteProposals, inviteInput, pendingByArea, permissionsOf, propose } from "./contrib.server";
+import { applyInvite, applyKnown, checkInvite, contributor, deleteProposals, inviteInput, pendingByArea, permissionsOf, propose } from "./contrib.server";
+import { knownPeople } from "./groups.server";
 import { AREAS, MODES } from "./permissions";
 
 const id = z.string().min(1).max(64);
@@ -75,6 +76,30 @@ export const inviteMember = createServerFn({ method: "POST" })
       return { pending: true, link: "", emailed: false };
     }
     return { pending: false, ...(await applyInvite(data, user)) };
+  });
+
+/** People the caller shares another group with, for whoever may bring new people into this group. */
+export const listKnownPeople = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ groupId: id }).parse(d))
+  .handler(async ({ data }) => {
+    const { user } = contributor(data.groupId, "invites");
+    return knownPeople(user.id, data.groupId);
+  });
+
+/** Makes people from the caller's other groups members here straight away, or asks an organizer first where the group wants that. */
+export const addKnownPeople = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ groupId: id, userIds: z.array(id).min(1).max(100) }).parse(d))
+  .handler(async ({ data }): Promise<{ added: number; pending: boolean }> => {
+    const { user, outcome } = contributor(data.groupId, "invites");
+    const known = knownPeople(user.id, data.groupId);
+    const people = [...new Set(data.userIds)].map((userId) => known.find((p) => p.id === userId));
+    if (people.some((p) => !p)) throw new Error("You can only add people from your other groups who are not in this group yet.");
+    for (const p of people) {
+      if (!p) continue;
+      if (outcome === "propose") await propose(data.groupId, user, "invites", null, { userId: p.id }, p.name);
+      else await applyKnown({ groupId: data.groupId, userId: p.id }, user);
+    }
+    return { added: people.length, pending: outcome === "propose" };
   });
 
 export const revokeInvite = createServerFn({ method: "POST" })

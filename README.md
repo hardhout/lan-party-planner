@@ -41,13 +41,16 @@ everyone who uploads confirms it for each file.
 malware. The app does not scan files, so the page tells everyone to download only what they trust and to
 scan it themselves.
 
-**One library for the whole installation.** Every file is stored once, however many groups use it. Next to
-Upload, **Add from library** lists what other groups already shared, so a second group adds the same game
-with one click instead of uploading it again; the upload form also warns when a file with the same name and
-size is already there. Whoever may add files in a group can see the name, size and description of every
-library file. Removing a file takes it off that group's page only; it is deleted, and its link ends, once the
-last group has removed it. The installation admin sees the whole library under **Administration → Files** and can
-delete a file for every group.
+**Stored once, however many groups use it.** **Add a file** is one dialog: upload a new file, or pick one
+that is already in the app so a second group lists the same file instead of uploading it again; the dialog
+says so when a file with the same name and size is already there. Whoever may add files in a group can see
+the name, size and description of every stored file. Removing a file takes it off that group's page only; it
+is deleted, and its link ends, once the last group has removed it. The installation admin sees every file
+under **Administration → Files** and can delete a file for every group.
+
+**Files that belong to a game.** A custom game (one that is not from Steam) can have files attached, such as
+its installer or a patch: tick files the group already shares, or upload one while adding the game. They show
+as downloads on the game, and the Files page labels each file with the game it is for.
 
 A file's description is shared by all groups that list it. It can be changed afterwards, by organizers and by the member who uploaded it (with the
 same approval setting as uploads). Its name and contents cannot; remove it and upload again instead.
@@ -67,9 +70,10 @@ is provided without warranty. Third-party dependencies retain their own licenses
 
 - **Groups**: one installation serves several separate groups, each with its own members, events, games and polls.
 - **Installation admin**: the first account sees every group under **Administration → Groups** and can join any of them as an organizer (and then shows in its member list). Group organizers have no access to Administration.
-- **Invitation only**: organizers invite people by email; there is no open sign-up. A new person sets up their account from the invitation; someone who already has an account signs in first and then joins.
+- **Invitation only**: organizers invite people by email; there is no open sign-up. A new person sets up their account from the invitation; someone who already has an account signs in first and then joins. People you already share another group with can be ticked on the Members page and become members straight away, with an email telling them.
 - **Events**: in person, online or both, with yes / maybe / no answers and an optional answer deadline.
-- **Games library**: a permanent collection per group, with install notes; events pick games from it. Games filled in from Steam stay with their group. Custom games (not from Steam) are stored once and shared: another group adds one with **Add from library** instead of typing it in again, and every group shows the same details. Only the person who added a custom game and the installation admin can change it; the admin does that, and marks existing games as custom, under **Administration → Games**. Removing a custom game takes it off that group only; it is deleted once no group lists it.
+- **Games library**: a permanent collection per group, with install notes; events pick games from it. **Add a game** is one dialog: type a name and pick a custom game that is already in the app, a match from Steam, or add it as a new custom game. Every game has a maximum number of players and a buy or download link (or, for a custom game, an attached file), and can carry several genres from the list. Games filled in from Steam stay with their group. Custom games are stored once: another group adds one as it is, with tick boxes for the files that belong to it, and every group shows the same details. Only the person who added a custom game and the installation admin can change it; the admin does that, and marks existing games as custom, under **Administration → Games**. Removing a custom game takes it off that group only; it is deleted once no group lists it.
+- **Player limits on events**: when more people answered Going or Maybe than a chosen game can take, the event says that not everyone can play it at the same time.
 - **Files**: share game installers, patches and maps with a download link per file; stored once and shared between groups. Not for private or sensitive data, and no malware.
 - **Polls**: pick one, pick several, or rate every choice (definitely / would join / not interested).
 - **Email**: invitations, vote requests and reminders with a personal link that signs the recipient in.

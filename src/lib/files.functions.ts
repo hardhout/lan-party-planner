@@ -15,6 +15,8 @@ export type SharedFile = {
   created_by: string | null; added_by: string | null; added_at: string; by: string | null;
   /** How many groups list this file. */
   groups: number;
+  /** Custom games in this group that this file belongs to. */
+  games: { id: string; name: string }[];
 };
 
 /** Every member sees the files their group lists and their download links. */
@@ -22,13 +24,19 @@ export const listFiles = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ groupId: id }).parse(d))
   .handler(async ({ data }) => {
     requireMember(data.groupId);
-    const items = all<SharedFile>(
+    const games = new Map<string, { id: string; name: string }[]>();
+    for (const g of all<{ file_id: string; id: string; name: string }>(
+      `SELECT x.file_id, g.id, g.name FROM game_files x JOIN games g ON g.id = x.game_id
+       JOIN group_games gg ON gg.game_id = g.id AND gg.group_id = ? ORDER BY g.name COLLATE NOCASE`,
+      data.groupId,
+    )) games.set(g.file_id, [...(games.get(g.file_id) ?? []), { id: g.id, name: g.name }]);
+    const items = all<Omit<SharedFile, "games">>(
       `SELECT f.id, f.name, f.note, f.size, f.token, f.downloads, f.created_by, gf.added_by, gf.added_at, u.name AS by,
          (SELECT COUNT(*) FROM group_files x WHERE x.file_id = f.id) AS groups
        FROM group_files gf JOIN files f ON f.id = gf.file_id LEFT JOIN users u ON u.id = gf.added_by
        WHERE gf.group_id = ? ORDER BY f.name COLLATE NOCASE`,
       data.groupId,
-    );
+    ).map((f): SharedFile => ({ ...f, games: games.get(f.id) ?? [] }));
     return { items, maxBytes: maxUploadBytes() };
   });
 

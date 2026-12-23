@@ -9,7 +9,7 @@ const input = z.object({
   name: fileName,
   note: fileNote,
 });
-const reply = (status: number, body: { pending: boolean } | { error: string }) =>
+const reply = (status: number, body: { pending: boolean; id?: string } | { error: string }) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 // The file itself is the request body, so it goes straight to disk however large it is.
@@ -49,8 +49,7 @@ export const Route = createFileRoute("/api/files/upload")({
             await propose(groupId, who.user, "files", null, data, name);
             return reply(200, { pending: true });
           }
-          applyFile(data, who.user.id);
-          return reply(200, { pending: false });
+          return reply(200, { pending: false, id: applyFile(data, who.user.id) });
         } catch (e) {
           removeBlob(stored.blob);
           return reply(400, { error: e instanceof Error ? e.message : "The file could not be saved." });

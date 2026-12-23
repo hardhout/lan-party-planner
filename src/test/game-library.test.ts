@@ -58,8 +58,8 @@ it("shares a custom game between groups, keeps Steam games to their group, and d
 
     expect(app.games.gameLibraryFor("g1")).toEqual([]);
     expect(app.games.gameLibraryFor("g2").map((g) => g.id)).toEqual([custom]);
-    expect(() => app.games.linkGame("g2", steam, "bo")).toThrow("no longer in the shared library");
-    expect(() => app.games.addGame({ ...details, name: "old lan game", groupId: "g2", custom: true }, "bo")).toThrow("already in the shared library");
+    expect(() => app.games.linkGame("g2", steam, "bo")).toThrow("no longer available");
+    expect(() => app.games.addGame({ ...details, name: "old lan game", groupId: "g2", custom: true }, "bo")).toThrow("already exists here");
 
     app.games.linkGame("g2", custom, "bo");
     app.games.linkGame("g2", custom, "bo");
@@ -68,8 +68,8 @@ it("shares a custom game between groups, keeps Steam games to their group, and d
     expect(() => app.games.setCustom(custom, false)).toThrow("stays a shared custom game");
 
     // One change shows in both groups.
-    app.games.setGameDetails(custom, { ...details, genre: "Tactical shooter" });
-    expect(app.games.groupGames("g2").map((g) => [g.genre, g.groups])).toEqual([["Tactical shooter", 2]]);
+    app.games.setGameDetails(custom, { ...details, genre: "RTS, Co-op" });
+    expect(app.games.groupGames("g2").map((g) => [g.genre, g.groups])).toEqual([["RTS, Co-op", 2]]);
 
     // Leaving one group clears that group's events and servers only.
     app.db.exec(`INSERT INTO events (id, group_id, title, starts_at, created_by, created_at) VALUES ('e1', 'g1', 'E', 't', 'admin', 't'), ('e2', 'g2', 'E', 't', 'bo', 't');
@@ -128,6 +128,62 @@ it("keeps every existing game in its group, not shared, with its events and serv
     expect(app.games.gameLibraryFor("g2").map((g) => g.id)).toEqual(["a"]);
     app.games.destroyGame("a");
     expect(app.db.prepare("SELECT COUNT(*) AS n FROM event_games").get()).toMatchObject({ n: 0 });
+  } finally {
+    app.close();
+  }
+});
+
+it("attaches a group's files to a custom game and brings only the ticked ones along to a second group", async () => {
+  const app = await install();
+  try {
+    app.db.exec(people);
+    app.db.exec(`INSERT INTO files (id, name, size, blob, token, created_at) VALUES ('f1', 'game.zip', 4, 'b1', 't1', 't'), ('f2', 'patch.zip', 2, 'b2', 't2', 't'), ('f3', 'other.zip', 1, 'b3', 't3', 't');
+      INSERT INTO group_files (group_id, file_id, added_at) VALUES ('g1', 'f1', 't'), ('g1', 'f2', 't'), ('g2', 'f3', 't');`);
+    const custom = app.games.addGame({ ...details, groupId: "g1", custom: true }, "admin");
+
+    // Only files the saving group lists can be attached, and only to custom games.
+    expect(app.games.usableFiles(custom, "g1", true, ["f1", "f2", "f3", "f1"])).toEqual(["f1", "f2"]);
+    expect(app.games.usableFiles(custom, "g1", false, ["f1"])).toEqual([]);
+    app.games.setGameFiles(custom, ["f1", "f2"], "admin");
+    expect(app.games.groupGames("g1")[0]?.files.map((f) => [f.name, f.token, f.in_group])).toEqual([["game.zip", "t1", 1], ["patch.zip", "t2", 1]]);
+
+    // The second group sees which files belong to the game, without download links, and picks one.
+    expect(app.games.gameLibraryFor("g2")[0]?.files.map((f) => [f.name, f.token, f.in_group])).toEqual([["game.zip", null, 0], ["patch.zip", null, 0]]);
+    app.games.linkGame("g2", custom, "bo", ["f1", "f3"]);
+    expect(app.db.prepare("SELECT file_id FROM group_files WHERE group_id = 'g2' ORDER BY file_id").all()).toEqual([{ file_id: "f1" }, { file_id: "f3" }]);
+    expect(app.games.groupGames("g2")[0]?.files.map((f) => [f.name, f.token])).toEqual([["game.zip", "t1"], ["patch.zip", null]]);
+
+    // A file that already belongs to the game stays attached when someone saves from a group that does not list it.
+    expect(app.games.usableFiles(custom, "g2", true, ["f2", "f3"])).toEqual(["f2", "f3"]);
+    app.games.setGameFiles(custom, ["f2"], "bo");
+    expect(app.games.gameFileCount(custom)).toBe(1);
+
+    // Deleting the game keeps the files; a game that stops being custom lets go of its files.
+    app.games.unlinkGame("g2", custom);
+    app.games.setCustom(custom, false);
+    expect(app.games.gameFileCount(custom)).toBe(0);
+    expect(app.db.prepare("SELECT COUNT(*) AS n FROM files").get()).toMatchObject({ n: 3 });
+  } finally {
+    app.close();
+  }
+});
+
+it("lets someone add only people from their other groups, straight away as members", async () => {
+  const app = await install();
+  try {
+    app.db.exec(people);
+    app.db.exec(`INSERT INTO users VALUES ('cy', 'c@example.test', 'Cy', NULL, 0, 't'), ('di', 'd@example.test', 'Di', NULL, 0, 't');
+      INSERT INTO groups (id, name, created_by, created_at) VALUES ('g3', 'Three', 'di', 't');
+      INSERT INTO memberships VALUES ('g1', 'admin', 'organizer', 't'), ('g2', 'admin', 'organizer', 't'), ('g1', 'bo', 'member', 't'), ('g1', 'cy', 'member', 't'), ('g2', 'cy', 'member', 't'), ('g3', 'di', 'organizer', 't');
+      INSERT INTO invitations (id, group_id, email, token, invited_by, created_at, expires_at) VALUES ('i', 'g2', 'b@example.test', 'tok', 'admin', 't', 't');`);
+    const groups = await import("@/lib/groups.server");
+    // Bo is known from group One and not yet in Two; Cy is already in Two; Di shares no group with the admin.
+    expect(groups.knownPeople("admin", "g2")).toEqual([{ id: "bo", name: "Bo", groups: "One" }]);
+    expect(() => groups.addKnownPerson("g2", "admin", "di")).toThrow("only add people from your other groups");
+    groups.addKnownPerson("g2", "admin", "bo");
+    expect(app.db.prepare("SELECT role FROM memberships WHERE group_id = 'g2' AND user_id = 'bo'").get()).toEqual({ role: "member" });
+    expect(app.db.prepare("SELECT COUNT(*) AS n FROM invitations").get()).toMatchObject({ n: 0 });
+    expect(groups.knownPeople("admin", "g2")).toEqual([]);
   } finally {
     app.close();
   }

@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { Field } from "@/components/app/bits";
-import { GameFields, gameDetailsOf, initialForm, LINK_ERROR, type GameForm } from "@/components/app/game-form";
+import { GameFields, gameDetailsOf, initialForm, type GameForm } from "@/components/app/game-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -35,9 +35,9 @@ function AdminPage() {
     <section className="min-w-0">
       <h2 className="text-2xl font-semibold">Games</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Every game on this installation. A custom game (one that is not from Steam) is stored once and shared: other
-        groups add it from the library, and only you and whoever added it can change its details. Games that are not
-        custom stay with their own group.
+        Every game on this installation. A custom game (one that is not from Steam) is stored once and shared: it is
+        offered to other groups when they add a game by that name, and only you and whoever added it can change its
+        details. Games that are not custom stay with their own group.
       </p>
       {data.games.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">No games have been added yet.</p>
@@ -53,6 +53,7 @@ function AdminPage() {
                 <p className="truncate text-muted-foreground">
                   {g.by ? `Added by ${g.by} · ` : ""}{g.groups ? `In: ${g.groups}` : "In no group"}
                 </p>
+                {g.files ? <p className="truncate text-muted-foreground" title={g.files}>Files: {g.files}</p> : null}
               </div>
               <div className="flex flex-wrap items-center gap-1 sm:justify-end">
                 {g.custom ? (
@@ -110,7 +111,7 @@ function EditGame({ game }: { game: AdminGame }) {
 
 function EditGameForm({ game, onDone }: { game: AdminGame; onDone: () => void }) {
   const [form, setForm] = useState<GameForm>(() => initialForm(game));
-  const [linkError, setLinkError] = useState("");
+  const [error, setError] = useState("");
   const set = (patch: Partial<GameForm>) => setForm((f) => ({ ...f, ...patch }));
   const call = useServerFn(saveLibraryGame);
   type Input = NonNullable<Parameters<typeof call>[0]>["data"];
@@ -120,16 +121,16 @@ function EditGameForm({ game, onDone }: { game: AdminGame; onDone: () => void })
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        const details = gameDetailsOf(form);
-        if (!details) return setLinkError(LINK_ERROR);
-        setLinkError("");
-        save.mutate({ id: game.id, ...details });
+        const checked = gameDetailsOf(form, game.file_count);
+        if ("error" in checked) return setError(checked.error);
+        setError("");
+        save.mutate({ id: game.id, ...checked.details });
       }}
     >
       <Field label="Name">
         <Input name="name" required maxLength={120} autoComplete="off" value={form.name} onChange={(e) => set({ name: e.target.value })} />
       </Field>
-      <GameFields form={form} set={set} linkError={linkError} clearLinkError={() => setLinkError("")} />
+      <GameFields form={form} set={set} error={error} clearError={() => setError("")} linkOptional={game.file_count > 0} />
       <Button type="submit" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save changes"}</Button>
     </form>
   );

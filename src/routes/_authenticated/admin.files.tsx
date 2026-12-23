@@ -44,7 +44,7 @@ function AdminPage() {
                 <p className="truncate text-muted-foreground">
                   {formatBytes(f.size)} · {f.by ? `${f.by} · ` : ""}<When iso={f.created_at} dateOnly /> · {f.downloads} {f.downloads === 1 ? "download" : "downloads"}
                 </p>
-                <p className="truncate text-muted-foreground">{f.groups ? `In: ${f.groups}` : "In no group"}</p>
+                <p className="truncate text-muted-foreground">{f.groups ? `In: ${f.groups}` : "In no group"}{f.games ? ` · For: ${f.games}` : ""}</p>
               </div>
               <Button
                 variant="ghost" size="icon" aria-label={`Delete ${f.name}`} disabled={deleteFile.isPending}

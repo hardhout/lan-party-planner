@@ -25,3 +25,38 @@ export function joinAsOrganizer(groupId: string, userId: string): void {
     groupId, userId, now(),
   );
 }
+
+export type KnownPerson = { id: string; name: string; groups: string };
+
+/**
+ * People someone already shares another group with and who are not in this group yet. They are
+ * the only accounts that can be added to a group without an invitation: the adder can already see them.
+ */
+export function knownPeople(userId: string, groupId: string): KnownPerson[] {
+  return all<KnownPerson>(
+    `SELECT u.id, u.name,
+       (SELECT group_concat(name, ', ') FROM (SELECT g.name FROM memberships theirs
+          JOIN memberships mine ON mine.group_id = theirs.group_id AND mine.user_id = ?
+          JOIN groups g ON g.id = theirs.group_id
+          WHERE theirs.user_id = u.id AND theirs.group_id <> ? ORDER BY g.name COLLATE NOCASE)) AS groups
+     FROM users u
+     WHERE u.id <> ?
+       AND EXISTS (SELECT 1 FROM memberships theirs JOIN memberships mine ON mine.group_id = theirs.group_id AND mine.user_id = ?
+                   WHERE theirs.user_id = u.id AND theirs.group_id <> ?)
+       AND NOT EXISTS (SELECT 1 FROM memberships x WHERE x.group_id = ? AND x.user_id = u.id)
+     ORDER BY u.name COLLATE NOCASE`,
+    userId, groupId, userId, userId, groupId, groupId,
+  );
+}
+
+/** Makes a known person a member of the group at once; an open invitation for them is no longer needed. */
+export function addKnownPerson(groupId: string, adderId: string, personId: string): KnownPerson {
+  const person = knownPeople(adderId, groupId).find((p) => p.id === personId);
+  if (!person) throw new Error("You can only add people from your other groups who are not in this group yet.");
+  run("INSERT OR IGNORE INTO memberships (group_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)", groupId, personId, now());
+  run(
+    "DELETE FROM invitations WHERE group_id = ? AND accepted_at IS NULL AND email = (SELECT email FROM users WHERE id = ?)",
+    groupId, personId,
+  );
+  return person;
+}

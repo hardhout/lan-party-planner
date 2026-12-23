@@ -121,6 +121,18 @@ const areaPath: Record<Area, string> = { polls: "polls", games: "games", servers
 const areaNoun: Record<Area, string> = { polls: "a poll", games: "a game", servers: "a server", files: "a file", invites: "an invitation" };
 
 /** Tells the organizers that something a member added is waiting for their approval. */
+/** Someone was added to a group by a person they already share a group with: they did nothing, so they are told. */
+export async function notifyAdded(groupId: string, userId: string, adderName: string): Promise<void> {
+  const group = one<{ name: string }>("SELECT name FROM groups WHERE id = ?", groupId);
+  const person = one<Person>("SELECT id, email, name FROM users WHERE id = ?", userId);
+  if (!group || !person) return;
+  await sendMail(
+    person.email,
+    `${adderName} added you to ${group.name} on LAN Party Planner`,
+    `Hi ${person.name},\n\n${adderName} added you to ${group.name}. You can see its events, games and polls right away:\n${personalLink(person.id, `/g/${groupId}`)}\n\nNot interested? Open Members in that group and choose Leave this group.`,
+  );
+}
+
 export async function notifyProposal(groupId: string, proposer: { id: string; name: string }, area: Area, title: string) {
   const organizers = all<Person>(
     "SELECT u.id, u.email, u.name FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.role = 'organizer' AND u.id <> ?",

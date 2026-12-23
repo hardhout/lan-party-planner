@@ -73,8 +73,8 @@ export const getEvent = createServerFn({ method: "GET" })
       "SELECT r.user_id, u.name, r.status FROM rsvps r JOIN users u ON u.id = r.user_id WHERE r.event_id = ? ORDER BY u.name",
       event.id,
     );
-    const games = all<{ id: string; name: string; genre: string; install_notes: string; needs_network: number }>(
-      "SELECT g.id, g.name, g.genre, g.install_notes, g.needs_network FROM event_games eg JOIN games g ON g.id = eg.game_id WHERE eg.event_id = ? ORDER BY g.name COLLATE NOCASE",
+    const games = all<{ id: string; name: string; genre: string; install_notes: string; needs_network: number; max_players: number | null }>(
+      "SELECT g.id, g.name, g.genre, g.install_notes, g.needs_network, g.max_players FROM event_games eg JOIN games g ON g.id = eg.game_id WHERE eg.event_id = ? ORDER BY g.name COLLATE NOCASE",
       event.id,
     );
     refreshStale(event.group_id);

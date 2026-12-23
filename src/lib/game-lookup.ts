@@ -2,10 +2,24 @@
 // Client-safe: no server imports.
 
 export const GENRES = [
-  "Action", "Adventure", "Battle royale", "Card game", "Co-op", "Fighting", "FPS", "MOBA", "Party game",
-  "Platformer", "Puzzle", "Racing", "RPG", "RTS", "Sandbox", "Simulation", "Sports", "Strategy", "Survival",
-  "Tower defense", "Turn-based strategy",
+  "Action", "Adventure", "Battle royale", "Card game", "Casual", "Co-op", "Fighting", "FPS", "Indie", "MMO", "MOBA",
+  "Party game", "Platformer", "Puzzle", "Racing", "RPG", "RTS", "Sandbox", "Simulation", "Sports", "Strategy",
+  "Survival", "Tower defense", "Turn-based strategy",
 ] as const;
+export type Genre = (typeof GENRES)[number];
+export const MAX_GENRES = 6;
+const GENRE_ALIASES: Record<string, Genre> = { "massively multiplayer": "MMO" };
+
+/** The genres of the list named in a piece of text ("FPS, Co-op"), in the order given and each once. */
+export function genreTags(text: string): Genre[] {
+  const out: Genre[] = [];
+  for (const part of text.split(",")) {
+    const word = part.trim().toLowerCase();
+    const tag = GENRE_ALIASES[word] ?? GENRES.find((g) => g.toLowerCase() === word);
+    if (tag && !out.includes(tag)) out.push(tag);
+  }
+  return out.slice(0, MAX_GENRES);
+}
 
 export const MULTIPLAYER_TYPES = [
   "LAN", "Internet", "LAN, Internet", "Dedicated server", "Peer-to-peer", "Split screen", "Co-op",
@@ -62,7 +76,7 @@ export function fromSteam(app: SteamApp): GameInfo {
   return {
     name: app.name.trim().slice(0, 120),
     description: plain(app.short_description ?? "").slice(0, 2000),
-    genre: (app.genres ?? []).map((g) => g.description).slice(0, 3).join(", ").slice(0, 60),
+    genre: genreTags((app.genres ?? []).map((g) => g.description).join(",")).join(", "),
     releaseYear: year ? Number(year) : null,
     multiplayerType: steamMultiplayer(app.categories),
     platform: steamPlatforms(app.platforms),

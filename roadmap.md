@@ -34,3 +34,10 @@ in Installation settings. Games from Steam stay per group.
 
 Admin module (done): separate overview, settings, groups, games, files and email history screens;
 keep existing actions and installation-admin-only access.
+
+Games and files flow (done): one Add a game dialog (existing custom games, Steam, or new custom game); files
+attached to custom games, shown on the game and labelled on Files; file tick boxes when reusing a custom game; one
+Add a file dialog; maximum players and buy/download link required; several genres per game; event warning when
+Going + Maybe exceeds a game's maximum players.
+
+Known people (done): on Members, tick people from your other groups; they become members straight away and are told by email.
