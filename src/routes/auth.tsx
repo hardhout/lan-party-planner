@@ -44,7 +44,7 @@ function Auth() {
   const sendLink = useAction((d: { email: string }) => callLink({ data: d }), { onDone: () => setLinkSent(true) });
 
   return (
-    <AuthShell title="Sign in" lead={next ? "Sign in to continue where you were going." : "New here? Ask a group organizer for an invitation."}>
+    <AuthShell title="Sign in" lead={next ? "Sign in to continue where you were going." : "New here? Ask a group organizer for an invitation or a join link."}>
       <Tabs defaultValue="password">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="password">Password</TabsTrigger>

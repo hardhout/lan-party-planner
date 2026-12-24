@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { When } from "@/components/app/bits";
+import { JoinLink } from "@/components/app/join-link";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-action";
 import { joinGroupAsAdmin } from "@/lib/admin.functions";
@@ -29,7 +30,7 @@ function AdminPage() {
       <h2 className="text-2xl font-semibold">Groups</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Every group on this installation, whoever started it. Joining makes you an organizer of that group, and you
-        show in its member list.
+        show in its member list. You can create, replace or turn off each group's join link here without joining.
       </p>
       {data.groups.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">Nobody has started a group yet.</p>
@@ -56,6 +57,12 @@ function AdminPage() {
                   {g.role === "member" ? "Become organizer" : "Join as organizer"}<span className="sr-only"> of {g.name}</span>
                 </Button>
               )}
+              <details className="col-span-2">
+                <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                  Join link{g.joinLink ? " (on)" : " (off)"}<span className="sr-only"> for {g.name}</span>
+                </summary>
+                <div className="mt-3"><JoinLink groupId={g.id} link={g.joinLink} /></div>
+              </details>
             </li>
           ))}
         </ul>

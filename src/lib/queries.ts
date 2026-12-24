@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getMe, getInvite } from "./auth.functions";
+import { getJoinLink, getSignup } from "./join.functions";
 import { getGroup, listGroups, listKnownPeople } from "./groups.functions";
 import { listGameLibrary, listGames } from "./games.functions";
 import { getEvent, listEvents } from "./events.functions";
@@ -15,6 +16,10 @@ export const groupsQuery = queryOptions({ queryKey: ["groups"], queryFn: () => l
 export const adminQuery = queryOptions({ queryKey: ["admin"], queryFn: () => getAdmin() });
 export const inviteQuery = (token: string) =>
   queryOptions({ queryKey: ["invite", token], queryFn: () => getInvite({ data: { token } }) });
+export const joinLinkQuery = (token: string) =>
+  queryOptions({ queryKey: ["join-link", token], queryFn: () => getJoinLink({ data: { token } }) });
+export const signupQuery = (token: string) =>
+  queryOptions({ queryKey: ["signup", token], queryFn: () => getSignup({ data: { token } }) });
 export const groupQuery = (groupId: string) =>
   queryOptions({ queryKey: ["group", groupId], queryFn: () => getGroup({ data: { groupId } }) });
 export const gamesQuery = (groupId: string) =>

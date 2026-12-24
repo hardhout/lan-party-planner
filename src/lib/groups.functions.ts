@@ -4,6 +4,7 @@ import { all, now, one, run, uid } from "./db.server";
 import { baseUrl, requireMember, requireOrganizer, requireUser } from "./auth.server";
 import { applyInvite, applyKnown, checkInvite, contributor, deleteProposals, inviteInput, pendingByArea, permissionsOf, propose } from "./contrib.server";
 import { knownPeople } from "./groups.server";
+import { joinLinkToken } from "./join.server";
 import { AREAS, MODES } from "./permissions";
 
 const id = z.string().min(1).max(64);
@@ -53,7 +54,10 @@ export const getGroup = createServerFn({ method: "GET" })
       data.groupId, now(), organizer ? 1 : 0, user.id,
     ).map((i) => ({ id: i.id, email: i.email, expiresAt: i.expires_at, link: `${baseUrl()}/invite/${i.token}` }));
     const waiting = organizer ? pendingByArea(data.groupId) : { polls: 0, games: 0, servers: 0, files: 0, invites: 0 };
-    return { group, role, members, invitations, permissions: permissionsOf(data.groupId), waiting };
+    // Only organizers see the group's join link.
+    const joinToken = organizer ? joinLinkToken(data.groupId, null) : null;
+    const joinLink = joinToken ? `${baseUrl()}/join/${joinToken}` : null;
+    return { group, role, members, invitations, permissions: permissionsOf(data.groupId), waiting, joinLink };
   });
 
 /** What members of this group may add themselves, and whether an organizer approves it first. */

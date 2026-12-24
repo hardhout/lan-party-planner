@@ -41,3 +41,7 @@ Add a file dialog; maximum players and buy/download link required; several genre
 Going + Maybe exceeds a game's maximum players.
 
 Known people (done): on Members, tick people from your other groups; they become members straight away and are told by email.
+
+Join links (done): one permanent link per group and per event, managed by organizers and the admin only; a new person
+confirms their email address before becoming a member; organizers and the admin are emailed on every join; an event's
+link stops 2 days after the event ends (or starts, without an end time).

@@ -131,6 +131,17 @@ CREATE TABLE IF NOT EXISTS files (
   blob TEXT NOT NULL UNIQUE, token TEXT NOT NULL UNIQUE, downloads INTEGER NOT NULL DEFAULT 0,
   created_by TEXT REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS join_links (
+  id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  event_id TEXT REFERENCES events(id) ON DELETE CASCADE, token TEXT NOT NULL UNIQUE,
+  created_by TEXT REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS join_links_group ON join_links (group_id) WHERE event_id IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS join_links_event ON join_links (event_id) WHERE event_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS join_signups (
+  token_hash TEXT PRIMARY KEY, join_token TEXT NOT NULL, email TEXT NOT NULL, name TEXT NOT NULL,
+  password_hash TEXT NOT NULL, expires_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS group_files (
   group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
   file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,

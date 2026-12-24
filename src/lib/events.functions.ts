@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { all, now, one, run, uid } from "./db.server";
-import { requireMember, requireOrganizer } from "./auth.server";
+import { baseUrl, requireMember, requireOrganizer } from "./auth.server";
+import { joinLinkToken } from "./join.server";
 import { eventNonResponders, inviteToEvent, remindRsvp } from "./notify.server";
 import { eventLink, invitationImage } from "./event-fields";
 import { refreshStale } from "./panels/sync.server";
@@ -91,7 +92,9 @@ export const getEvent = createServerFn({ method: "GET" })
        FROM polls p WHERE p.event_id = ? ORDER BY p.created_at`,
       user.id, event.id,
     );
+    const joinToken = role === "organizer" ? joinLinkToken(event.group_id, event.id) : null;
     return {
+      joinLink: joinToken ? `${baseUrl()}/join/${joinToken}` : null,
       event: { ...event, invitation_image: image }, role, rsvps, games, polls, servers, networkName,
       myStatus: rsvps.find((r) => r.user_id === user.id)?.status ?? null,
       waitingFor: eventNonResponders(event.id, event.group_id).map((p) => p.name),

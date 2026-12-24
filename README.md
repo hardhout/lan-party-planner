@@ -6,7 +6,8 @@ One container, one data folder. No hosted database or outside accounts required.
 
 ## Features
 
-- **Groups & members:** separate groups, invitation-only joining, and reuse of people from your other groups.
+- **Groups & members:** separate groups, joining by email invitation or by a join link, and reuse of people from your other groups.
+- **Join links:** organizers and the admin can create one permanent link per group and per event; anyone who opens it becomes a member after confirming their email address (needs SMTP). Organizers and the admin are emailed on every join. A link can be replaced or turned off, and an event's link stops 2 days after the event.
 - **Events:** Going / Maybe / No responses, deadlines, invitation images, calendar export, voice and messenger links.
 - **Games:** Steam lookup or custom entries, genre tags, required player limits and buy/download links (an attached file is enough for custom games). Events warn when Going + Maybe exceeds a game's limit.
 - **Files:** upload or reuse existing files; attach installers and patches to custom games. Custom games and files can be shared between groups without duplicating them.

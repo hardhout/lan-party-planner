@@ -3,6 +3,7 @@ import { z } from "zod";
 import { all, getSetting, setSetting } from "./db.server";
 import { baseUrl, requireAdmin } from "./auth.server";
 import { allGroups, joinAsOrganizer } from "./groups.server";
+import { joinLinkToken } from "./join.server";
 import { destroyFile } from "./library.server";
 import { applyLibraryGame, gameDetails } from "./contrib.server";
 import { allGames, destroyGame, setCustom } from "./game-library.server";
@@ -18,7 +19,10 @@ export const getAdmin = createServerFn({ method: "GET" }).handler(async () => {
     savedBaseUrl: getSetting("base_url") ?? "",
     effectiveBaseUrl: baseUrl(),
     outbox: recentOutbox(),
-    groups: allGroups(admin.id),
+    groups: allGroups(admin.id).map((g) => {
+      const t = joinLinkToken(g.id, null);
+      return { ...g, joinLink: t ? `${baseUrl()}/join/${t}` : null };
+    }),
     // Every game, so the admin can say which are custom (shared) and keep those up to date.
     games: allGames(),
     // The whole file library, with the groups that list each file.

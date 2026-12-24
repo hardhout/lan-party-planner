@@ -133,6 +133,26 @@ export async function notifyAdded(groupId: string, userId: string, adderName: st
   );
 }
 
+/** Tells the group's organizers and the installation admin that someone became a member through a join link. */
+export async function notifyJoinedByLink(groupId: string, userId: string, eventTitle: string | null) {
+  const joiner = one<Person>("SELECT id, email, name FROM users WHERE id = ?", userId);
+  if (!joiner) return { recipients: 0, sent: 0 };
+  const people = all<Person & { organizer: number }>(
+    `SELECT u.id, u.email, u.name,
+       EXISTS(SELECT 1 FROM memberships m WHERE m.group_id = ? AND m.user_id = u.id AND m.role = 'organizer') AS organizer
+     FROM users u WHERE u.id <> ? AND (u.is_admin = 1
+       OR EXISTS(SELECT 1 FROM memberships m WHERE m.group_id = ? AND m.user_id = u.id AND m.role = 'organizer'))`,
+    groupId, userId, groupId,
+  );
+  const organizers = new Set(people.filter((p) => p.organizer).map((p) => p.id));
+  const group = groupName(groupId);
+  const via = eventTitle ? `the join link for ${eventTitle}` : "the group's join link";
+  return sendAll(people, (p) => ({
+    subject: `${group}: ${joiner.name} joined through a link`,
+    text: `Hi ${p.name},\n\n${joiner.name} (${joiner.email}) became a member of ${group} through ${via}.\n\nNot someone you expected? Remove them and replace the link, so the old one stops working:\n${personalLink(p.id, organizers.has(p.id) ? `/g/${groupId}/members` : "/admin/groups")}`,
+  }));
+}
+
 export async function notifyProposal(groupId: string, proposer: { id: string; name: string }, area: Area, title: string) {
   const organizers = all<Person>(
     "SELECT u.id, u.email, u.name FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.role = 'organizer' AND u.id <> ?",

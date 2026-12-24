@@ -17,8 +17,10 @@ import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedGroupsRouteImport } from './routes/_authenticated/groups'
+import { Route as ConfirmTokenRouteImport } from './routes/confirm.$token'
 import { Route as FTokenRouteImport } from './routes/f.$token'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminEmailsRouteImport } from './routes/_authenticated/admin.emails'
 import { Route as AuthenticatedAdminFilesRouteImport } from './routes/_authenticated/admin.files'
@@ -75,6 +77,11 @@ const AuthenticatedGroupsRoute = AuthenticatedGroupsRouteImport.update({
   path: '/groups',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const ConfirmTokenRoute = ConfirmTokenRouteImport.update({
+  id: '/confirm/$token',
+  path: '/confirm/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FTokenRoute = FTokenRouteImport.update({
   id: '/f/$token',
   path: '/f/$token',
@@ -83,6 +90,11 @@ const FTokenRoute = FTokenRouteImport.update({
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinTokenRoute = JoinTokenRouteImport.update({
+  id: '/join/$token',
+  path: '/join/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
@@ -185,8 +197,10 @@ export interface FileRoutesByFullPath {
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/groups': typeof AuthenticatedGroupsRoute
+  '/confirm/$token': typeof ConfirmTokenRoute
   '/f/$token': typeof FTokenRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/join/$token': typeof JoinTokenRoute
   '/admin/emails': typeof AuthenticatedAdminEmailsRoute
   '/admin/files': typeof AuthenticatedAdminFilesRoute
   '/admin/games': typeof AuthenticatedAdminGamesRoute
@@ -211,8 +225,10 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/account': typeof AuthenticatedAccountRoute
   '/groups': typeof AuthenticatedGroupsRoute
+  '/confirm/$token': typeof ConfirmTokenRoute
   '/f/$token': typeof FTokenRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/join/$token': typeof JoinTokenRoute
   '/admin/emails': typeof AuthenticatedAdminEmailsRoute
   '/admin/files': typeof AuthenticatedAdminFilesRoute
   '/admin/games': typeof AuthenticatedAdminGamesRoute
@@ -239,8 +255,10 @@ export interface FileRoutesById {
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/groups': typeof AuthenticatedGroupsRoute
+  '/confirm/$token': typeof ConfirmTokenRoute
   '/f/$token': typeof FTokenRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/join/$token': typeof JoinTokenRoute
   '/_authenticated/admin/emails': typeof AuthenticatedAdminEmailsRoute
   '/_authenticated/admin/files': typeof AuthenticatedAdminFilesRoute
   '/_authenticated/admin/games': typeof AuthenticatedAdminGamesRoute
@@ -268,8 +286,10 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/groups'
+    | '/confirm/$token'
     | '/f/$token'
     | '/invite/$token'
+    | '/join/$token'
     | '/admin/emails'
     | '/admin/files'
     | '/admin/games'
@@ -294,8 +314,10 @@ export interface FileRouteTypes {
     | '/setup'
     | '/account'
     | '/groups'
+    | '/confirm/$token'
     | '/f/$token'
     | '/invite/$token'
+    | '/join/$token'
     | '/admin/emails'
     | '/admin/files'
     | '/admin/games'
@@ -321,8 +343,10 @@ export interface FileRouteTypes {
     | '/_authenticated/account'
     | '/_authenticated/admin'
     | '/_authenticated/groups'
+    | '/confirm/$token'
     | '/f/$token'
     | '/invite/$token'
+    | '/join/$token'
     | '/_authenticated/admin/emails'
     | '/_authenticated/admin/files'
     | '/_authenticated/admin/games'
@@ -347,8 +371,10 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   LinkRoute: typeof LinkRoute
   SetupRoute: typeof SetupRoute
+  ConfirmTokenRoute: typeof ConfirmTokenRoute
   FTokenRoute: typeof FTokenRoute
   InviteTokenRoute: typeof InviteTokenRoute
+  JoinTokenRoute: typeof JoinTokenRoute
   ApiFilesUploadRoute: typeof ApiFilesUploadRoute
 }
 
@@ -410,6 +436,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGroupsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/confirm/$token': {
+      id: '/confirm/$token'
+      path: '/confirm/$token'
+      fullPath: '/confirm/$token'
+      preLoaderRoute: typeof ConfirmTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/f/$token': {
       id: '/f/$token'
       path: '/f/$token'
@@ -422,6 +455,13 @@ declare module '@tanstack/react-router' {
       path: '/invite/$token'
       fullPath: '/invite/$token'
       preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join/$token': {
+      id: '/join/$token'
+      path: '/join/$token'
+      fullPath: '/join/$token'
+      preLoaderRoute: typeof JoinTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
@@ -612,8 +652,10 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   LinkRoute: LinkRoute,
   SetupRoute: SetupRoute,
+  ConfirmTokenRoute: ConfirmTokenRoute,
   FTokenRoute: FTokenRoute,
   InviteTokenRoute: InviteTokenRoute,
+  JoinTokenRoute: JoinTokenRoute,
   ApiFilesUploadRoute: ApiFilesUploadRoute,
 }
 export const routeTree = rootRouteImport

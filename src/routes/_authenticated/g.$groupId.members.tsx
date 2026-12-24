@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Copy, Send, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, Field, str, When } from "@/components/app/bits";
+import { JoinLink } from "@/components/app/join-link";
 import { MemberPermissions, Proposals, SENT_FOR_APPROVAL } from "@/components/app/proposals";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -99,6 +100,7 @@ function Members() {
           ) : null}
         </div>
       ) : null}
+      {organizer ? <JoinLink groupId={groupId} link={data.joinLink} /> : null}
 
       <div>
         <h2 className="text-xl font-semibold">Members ({data.members.length})</h2>
@@ -141,7 +143,7 @@ function Members() {
           className="mt-4"
           disabled={leave.isPending}
           onClick={() => {
-            if (window.confirm("Leave this group? You'll need a new invitation to come back.")) leave.mutate(undefined);
+            if (window.confirm("Leave this group? You'll need an invitation or a join link to come back.")) leave.mutate(undefined);
           }}
         >
           Leave this group
